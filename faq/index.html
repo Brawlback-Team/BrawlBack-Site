@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#030908" />
+    <meta name="description" content="Answers to common questions about installing and playing Brawlback." />
+    <title>FAQ · Brawlback</title>
+    <link rel="icon" type="image/svg+xml" href="../assets/favicon.svg" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400&family=Geist:wght@100..900&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="../styles.css" />
+  </head>
+  <body class="doc-page">
+    <header class="site-header">
+      <a class="brand-link" href="../index.html" aria-label="Brawlback home">
+        <svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 662.04 624.51"><g fill="currentColor"><path d="M205.68,269.48l101.79,58.77v117.54l-101.79,58.77-101.79-58.77v-117.54l101.79-58.77M205.68,149.51L0,268.26v237.5l205.68,118.75,205.68-118.75v-237.5l-205.68-118.75h0Z"/><polygon points="540.07 191.66 540.07 191.64 540.05 191.65 333.68 72.5 332.79 192.19 436.07 251.82 436.07 370.72 540.07 429.73 540.07 191.66 540.07 191.66 540.07 191.66"/><polygon points="662.04 119.16 662.04 119.14 662.02 119.15 455.65 0 454.76 119.69 558.04 179.32 558.04 298.22 662.04 357.23 662.04 119.16 662.04 119.16 662.04 119.16"/></g></svg>
+        <span>Brawlback</span>
+      </a>
+      <nav class="site-nav" aria-label="Site">
+        <a href="../index.html">Home</a>
+        <a href="../faq/index.html" aria-current="page">FAQ</a>
+        <a href="../guides/game-configs.html">Game Configs</a>
+        <a href="../guides/credits.html">Credits</a>
+      </nav>
+    </header>
+
+    <div class="doc-layout">
+      <main class="doc">
+        <header class="doc-intro">
+          <h1>Frequently Asked Questions</h1>
+          <p class="lede">Answers about installing Brawlback, finding matches, and setting up your games.</p>
+        </header>
+
+        <!--
+          Each question is a <details> block: the question goes in its <h2>, the answer
+          inside <div class="answer">. Copy a block to add a question, and give it a unique
+          id so it can be linked to (faq/index.html#install opens that question).
+
+          Styled elements in an answer: <p>, <h3>, <h4>, <ul>/<ol>, <code>, <pre><code>,
+          <strong> for client menu names, <dl class="rows"> for label/description rows, and
+          <p class="placeholder"> for an answer that isn't written yet.
+        -->
+        <div class="faq-list">
+          <details class="faq-item" id="basics">
+            <summary>
+              <h2 class="faq-question">What is Brawlback?</h2>
+              <span class="faq-toggle" aria-hidden="true"></span>
+            </summary>
+            <div class="answer">
+              <p>Brawlback is a netplay client for GameCube and Wii games that allows for matchmaking with rollback netcode, tailored for Brawl and its mods.</p>
+            </div>
+            </details>
+          <details class="faq-item" id="install">
+            <summary>
+              <h2 class="faq-question">How do I install Brawlback?</h2>
+              <span class="faq-toggle" aria-hidden="true"></span>
+            </summary>
+            <div class="answer">
+              <p>Download the Windows, Mac or Linux build from the <a href="https://brawlback.gg">homepage</a>, run the application, and sign in when prompted. After signing up or logging in, the launcher will walk you through the setup for the game(s) you'd like to play.</p>
+            </div>
+          </details>
+          <details class="faq-item" id="requirements">
+            <summary>
+              <h2 class="faq-question">What do I need to play?</h2>
+              <span class="faq-toggle" aria-hidden="true"></span>
+            </summary>
+            <div class="answer">
+              <p>You will need a disc image of the original game (not included) and other files based on what kind of game you're playing. Please refer to our <a href="https://brawlback.gg/guides/game-configs.html">game config guide</a> to see how to import or make a custom game configuration. An original controller (GameCube controller or Wii Remote) is also recommended for an ideal experience.</p>
+            </div>
+          </details>
+          <details class="faq-item" id="matchmaking">
+            <summary>
+              <h2 class="faq-question">How does matchmaking work?</h2>
+              <span class="faq-toggle" aria-hidden="true"></span>
+            </summary>
+            <div class="answer">
+              <p>Matchmaking will automatically find another player searching for the same game as you and adjust rollback settings automatically to best suit your connection. Once a match is found, the game will automatically open. You can also filter potential matches by maximum ping if you'd like to only play on certain connection strengths.</p>
+            </div>
+          </details>
+          <details class="faq-item" id="games">
+            <summary>
+              <h2 class="faq-question">How do I add a game or mod?</h2>
+              <span class="faq-toggle" aria-hidden="true"></span>
+            </summary>
+            <div class="answer">
+              <p>You can add other games by going to <strong>Settings → Game Files → Other game files</strong> and selecting the path for your games. To add their configuration files, please refer to our <a href="../guides/game-configs.html">game configs guide.</a> </p>
+            </div>
+          </details>
+          <details class="faq-item" id="game-configs">
+            <summary>
+              <h2 class="faq-question">How do game configs work?</h2>
+              <span class="faq-toggle" aria-hidden="true"></span>
+            </summary>
+            <div class="answer">
+              <p>Every game Brawlback can play, other than a plain disc from Dolphin's game list, uses a game config: a folder holding a <code>game.json</code> file and its Gecko codes. You can create, import, and export configs in <strong>Settings → Configs</strong>.</p>
+              <p>The <a href="../guides/game-configs.html">game configs guide</a> covers where configs live, how to share them, and how game hashes decide who you're matched with.</p>
+            </div>
+          </details>
+          <details class="faq-item" id="replays">
+            <summary>
+              <h2 class="faq-question">Where are my replays saved?</h2>
+              <span class="faq-toggle" aria-hidden="true"></span>
+            </summary>
+            <div class="answer">
+              <p>On Windows and Mac, replays are stored in the same directory as the app executable. On Linux, they are stored in <code>/home/[user]/.local/share/gg.brawlback.client/Client/Replays</code>.</p>
+            </div>
+          </details>
+          <details class="faq-item" id="troubleshooting">
+            <summary>
+              <h2 class="faq-question">Why can't I connect to a match?</h2>
+              <span class="faq-toggle" aria-hidden="true"></span>
+            </summary>
+            <div class="answer">
+              <p>Most matches should pair and launch just fine, but some networks may have issues communicating with each other due to a variety of factors. If you get an error message, please post it and the log in the <a href="https://discord.com/invite/dzYRN32k4D">Brawlback Discord server</a> along with a log and a developer can assist with troubleshooting.</p>
+            </div>
+          </details>
+          <details class="faq-item" id="whitescreen">
+            <summary>
+              <h2 class="faq-question">Why do I get a white screen when the game launches?</h2>
+              <span class="faq-toggle" aria-hidden="true"></span>
+            </summary>
+            <div class="answer">
+              <p>With the way Dolphin handles shaders, this may occurr on some system during the first launch of a game. Closing and re-opening the game (not the client) should resolve this issue/</p>
+            </div>
+          </details>
+          <details class="faq-item" id="sdcard">
+            <summary>
+              <h2 class="faq-question">Why does selecting my Project+ SD card gives me a "This SD card does not match the supported Project+ SD card" error?</h2>
+              <span class="faq-toggle" aria-hidden="true"></span>
+            </summary>
+            <div class="answer">
+              <p>Brawlback requires the SD card hashes to match exactly (for now), and the Dolphin that ships with Project+ may have written to your SD card previously. If you need to redownload it, you can find it <a href="https://github.com/Project-Plus-Development-Team/PPlusReleases/releases/download/latest/sd.raw">here</a>. For Brawl, you can find its netplay SD card <a href="https://github.com/djpvstv/vBrawl/releases/download/v0.0.6/sd.7z">here</a>.</p>
+            </div>
+          </details>
+          <details class="faq-item" id="aiusage">
+            <summary>
+              <h2 class="faq-question">Does Brawlback use AI code/is it vibecoded?</h2>
+              <span class="faq-toggle" aria-hidden="true"></span>
+            </summary>
+            <div class="answer">
+              <p>While AI assistance was used to produce some elements of Brawlback, it is at its core based on <a href="https://github.com/HeatXD/GekkoNet">GekkoNet</a>, an existing rollback standard that you may be familiar with from recent N64 rollback developments. Other features are based on years of pre-AI work done by members of the Brawlback team.</p>
+            </div>
+          </details>
+        </div>
+      </main>
+    </div>
+
+    <script>
+      // Open the question a link points at: #install, or an id inside an answer such as #fields.
+      function openLinkedQuestion() {
+        const target = location.hash && document.getElementById(decodeURIComponent(location.hash.slice(1)));
+        const question = target && target.closest("details");
+        if (!question) return;
+        question.open = true;
+        target.scrollIntoView();
+      }
+      addEventListener("hashchange", openLinkedQuestion);
+      openLinkedQuestion();
+    </script>
+  </body>
+</html>
