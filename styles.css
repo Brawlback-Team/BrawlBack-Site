@@ -144,6 +144,39 @@ body {
   line-height: 1.5;
 }
 
+.site-footer {
+  flex: none;
+  padding: var(--space-md) var(--space-sm);
+  border-top: var(--rule-hair) solid var(--color-rule);
+}
+
+.social-links {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-xs);
+}
+
+.social-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  color: var(--color-muted);
+  transition: color var(--dur-hover) var(--ease-out);
+}
+
+.social-link:hover {
+  color: var(--color-ink);
+}
+
+.social-link svg {
+  display: block;
+  width: 20px;
+  height: 20px;
+}
+
 .downloads {
   display: grid;
   grid-template-columns: repeat(3, 128px);

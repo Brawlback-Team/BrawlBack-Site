@@ -1,0 +1,6 @@
+# Using Jekyll here for repeatable components (the footer)
+defaults:
+  - scope:
+      path: ""
+    values:
+      layout: null
