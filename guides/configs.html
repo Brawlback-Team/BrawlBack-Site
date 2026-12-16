@@ -9,27 +9,30 @@
     <meta name="description" content="How Brawlback game configs describe Brawl mods and other Wii and GameCube games, and how to share them." />
     <title>Game configs · Brawlback</title>
     <link rel="icon" type="image/svg+xml" href="../assets/favicon.svg" />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400&family=Geist:wght@100..900&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet" />
+    <link rel="preload" href="../assets/fonts/bricolage-grotesque-latin.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="../assets/fonts/geist-latin.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="stylesheet" href="../styles.css" />
+    {% include theme.html %}
+    <script src="../assets/site.js" defer></script>
+    <script src="../assets/news-badge.js" defer></script>
   </head>
-  <body class="doc-page">
+  <body class="doc-page boot-in">
     <header class="site-header">
       <a class="brand-link" href="../index.html" aria-label="Brawlback home">
         <svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 662.04 624.51"><g fill="currentColor"><path d="M205.68,269.48l101.79,58.77v117.54l-101.79,58.77-101.79-58.77v-117.54l101.79-58.77M205.68,149.51L0,268.26v237.5l205.68,118.75,205.68-118.75v-237.5l-205.68-118.75h0Z"/><polygon points="540.07 191.66 540.07 191.64 540.05 191.65 333.68 72.5 332.79 192.19 436.07 251.82 436.07 370.72 540.07 429.73 540.07 191.66 540.07 191.66 540.07 191.66"/><polygon points="662.04 119.16 662.04 119.14 662.02 119.15 455.65 0 454.76 119.69 558.04 179.32 558.04 298.22 662.04 357.23 662.04 119.16 662.04 119.16 662.04 119.16"/></g></svg>
-        <span>Brawlback</span>
       </a>
       <nav class="site-nav" aria-label="Site">
         <a href="../index.html">Home</a>
+        <a href="../News/index.html">News</a>
         <a href="../faq/index.html">FAQ</a>
-        <a href="../guides/game-configs.html" aria-current="page">Game Configs</a>
+        <a href="../guides/configs.html" aria-current="page">Configs</a>
+        <a href="https://discord.com/invite/dzYRN32k4D" target="_blank" rel="noopener noreferrer">Discord</a>
         <a href="../guides/credits.html">Credits</a>
       </nav>
     </header>
 
     <div class="doc-layout doc-layout-sidebar">
-      <nav class="doc-nav" aria-label="On this page">
+      <nav class="doc-nav boot-line" aria-label="On this page">
         <p class="eyebrow">On this page</p>
         <ol>
           <li><a href="#locations">Game configuration basics</a></li>
@@ -48,11 +51,11 @@
           <p class="lede">Every game Brawlback can play, other than a plain disc from Dolphin's game list, has a game config. Each config is a folder containing <code>game.json</code> and its Gecko codes.</p>
         </header>
 
-      <section id="locations">
+      <section class="boot-section" id="locations">
         <h2>Game configuration basics</h2>
         <p>Pre-included game configuration files live in <code>GameConfigs/</code>, found in the same folder as the Brawlback app.</p>
         <p>Custom configurations can be imported via <strong>Settings → Configs</strong> and can be found in <code>Client/UserGameConfigs</code> in Brawlback's application data once imported. The directory structure of these can be seen below:</p>
-        <pre><code>GameConfigs/
+        <pre class="boot-card"><code>GameConfigs/
   vbrawl/
     game.json
     codes.ini
@@ -60,13 +63,13 @@
     nand/</code></pre>
       </section>
 
-      <section id="sharing">
+      <section class="boot-section" id="sharing">
         <h2>Sharing configs</h2>
 
         <h3>Export</h3>
         <p>Launcher files, SD cards, and saves can all be selected within the client to set up your config.</p>
         <p>To share one of your configs, open it in <strong>Settings → Configs</strong> and choose <strong>Export</strong>. Export writes a single <code>.json</code> file holding the manifest and the Gecko codes. Launcher, SD card, and save paths are left empty, since they point at files on the exporter's computer.</p>
-        <pre><code>{
+        <pre class="boot-card"><code>{
   "brawlback_game_config": 1,
   "manifest": {
     "schema_version": 2, "type": "brawl_mod", "name": "Brawl Minus", "game_id": "RSBE09", "revision": 0,
@@ -83,7 +86,7 @@
         <p>An import is checked like any other config before it's installed, and is refused if another config already claims the same matchmaking key or disc. After importing, the Brawlback client will ask for required files before fully adding the config. A game disc chosen there is added to Dolphin's game list and listed under <strong>Settings → Game Files</strong>.</p>
       </section>
 
-      <section id="types">
+      <section class="boot-section" id="types">
         <h2>Brawl mods and games</h2>
         <p>Every config has a <code>type</code>:</p>
         <dl class="rows">
@@ -99,7 +102,7 @@
 
         <h3>Launcher Brawl mods</h3>
         <p>A Brawl mod either boots a launcher or a disc. A launcher Brawl mod is a complete game. It names the DOL or ELF file Dolphin boots, the base disc that launcher chain-loads, and the matchmaking key players queue under. Brawl and Project+, both included by default, are launcher Brawl mods:</p>
-        <pre><code>{
+        <pre class="boot-card"><code>{
   "schema_version": 2,
   "type": "brawl_mod",
   "name": "Project+",
@@ -118,7 +121,7 @@
 
         <h3>Disc configs</h3>
         <p>A config without a <code>launcher</code>, whether a game or a Brawl mod ISO, adjusts every copy of a disc in Dolphin's game list with a matching <code>game_id</code> and <code>revision</code>. Players still match on that game-list entry. Discs that only serve as a launcher's base disc are hidden from the game picker unless a config describes them directly.</p>
-        <pre><code>{
+        <pre class="boot-card"><code>{
   "schema_version": 2,
   "type": "game",
   "name": "Naruto Shippuden: Clash of Ninja Revolution 3",
@@ -130,7 +133,7 @@
 }</code></pre>
       </section>
 
-      <section id="fields">
+      <section class="boot-section" id="fields">
         <h2>Fields</h2>
 
         <h3>Required</h3>
@@ -209,14 +212,14 @@
         </dl>
       </section>
 
-      <section id="validation">
+      <section class="boot-section" id="validation">
         <h2>Validation</h2>
         <p>Unknown fields, missing files, relative paths that escape the config folder, and games that set a Brawl mod option are rejected. Two configs may not claim the same matchmaking key, or the same disc <code>game_id</code> and <code>revision</code>. A broken config only blocks the game it describes, and the editor shows its error.</p>
         <p>Config values are session proposals, not local emulator overrides. The host's frame boundary is distributed to every peer. Rollback state and region identity must match on every peer, or the server refuses the match before Dolphin launches.</p>
         <p>Both players must install the same config and their own copies of its files. The matchmaking service doesn't transfer configs, SD cards, or save data.</p>
       </section>
 
-      <section id="matching">
+      <section class="boot-section" id="matching">
         <h2>Game hashes</h2>
         <p>Random matchmaking checks each player's game hash, built from two parts:</p>
         <dl class="rows">
@@ -252,10 +255,10 @@
         </div>
       </section>
 
-      <section id="gecko-codes">
+      <section class="boot-section" id="gecko-codes">
         <h2>Gecko codes</h2>
         <p><code>codes.ini</code> uses Dolphin's normal game-INI syntax. Codes don't need separate enabled entries:</p>
-        <pre><code>[Gecko]
+        <pre class="boot-card"><code>[Gecko]
 $Example Code
 04000000 60000000</code></pre>
       </section>

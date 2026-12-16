@@ -1,0 +1,113 @@
+/* styles.css lines 887-937 (logo + hero entrance) */
+
+/* Logo: hexagon settles, chevrons roll in, wordmark rises letter by letter */
+.brand-full-logo svg {
+  filter: drop-shadow(0 0 28px color-mix(in oklch, var(--color-accent) 18%, transparent));
+  overflow: visible;
+}
+
+.brand-full-logo g > * {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.brand-full-logo g > :nth-child(1) {
+  animation: hex-in 900ms var(--ease-out) backwards;
+}
+
+.brand-full-logo g > :nth-child(2),
+.brand-full-logo g > :nth-child(3) {
+  animation: chevron-in 800ms var(--ease-out) backwards;
+}
+
+.brand-full-logo g > :nth-child(2) { animation-delay: 250ms; }
+.brand-full-logo g > :nth-child(3) { animation-delay: 380ms; }
+
+.brand-full-logo g > :nth-child(n + 4) {
+  animation: letter-in 700ms var(--ease-out) backwards;
+}
+
+.brand-full-logo g > :nth-child(4)  { animation-delay: 450ms; }
+.brand-full-logo g > :nth-child(5)  { animation-delay: 490ms; }
+.brand-full-logo g > :nth-child(6)  { animation-delay: 530ms; }
+.brand-full-logo g > :nth-child(7)  { animation-delay: 570ms; }
+.brand-full-logo g > :nth-child(8)  { animation-delay: 610ms; }
+.brand-full-logo g > :nth-child(9)  { animation-delay: 650ms; }
+.brand-full-logo g > :nth-child(10) { animation-delay: 690ms; }
+.brand-full-logo g > :nth-child(11) { animation-delay: 730ms; }
+.brand-full-logo g > :nth-child(12) { animation-delay: 770ms; }
+.brand-full-logo g > :nth-child(13) { animation-delay: 810ms; }
+
+/* Staggered entrance for the rest of the hero */
+.intro {
+  animation: rise 800ms var(--ease-out) 700ms backwards;
+}
+
+.downloads .primary {
+  animation: rise 700ms var(--ease-out) backwards;
+}
+
+.downloads .primary:nth-child(1) { animation-delay: 850ms; }
+.downloads .primary:nth-child(2) { animation-delay: 920ms; }
+.downloads .primary:nth-child(3) { animation-delay: 990ms; }
+
+/* styles.css lines 1112-1170 (keyframes + reduced motion) */
+@keyframes fade-in {
+  from { opacity: 0; }
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+}
+
+@keyframes hex-in {
+  from {
+    opacity: 0;
+    transform: scale(0.6) rotate(-60deg);
+  }
+}
+
+@keyframes chevron-in {
+  from {
+    opacity: 0;
+    transform: translate(150px, -86px);
+  }
+}
+
+@keyframes letter-in {
+  from {
+    opacity: 0;
+    transform: translateY(48px);
+  }
+}
+
+@keyframes glow-breathe {
+  50% { opacity: 0.8; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .landing::before,
+  .landing::after,
+  .brand-full-logo g > *,
+  .intro,
+  .downloads .primary,
+  .highlights,
+  .highlight,
+  .feature {
+    animation: none !important;
+  }
+
+  .brand-full-logo g > *,
+  .downloads .primary,
+  .downloads .primary svg,
+  .feature::before {
+    transition: none !important;
+  }
+
+  .downloads .primary:hover {
+    translate: none;
+  }
+}

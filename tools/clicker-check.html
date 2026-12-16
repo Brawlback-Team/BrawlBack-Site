@@ -1,0 +1,328 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="robots" content="noindex" />
+    <title>Clicker claim check · Brawlback</title>
+    <link rel="icon" type="image/svg+xml" href="../assets/favicon.svg" />
+    <link rel="stylesheet" href="../styles.css" />
+    <script src="../assets/clicker/clicker-data.js"></script>
+    <style>
+      .check textarea { width: 100%; min-height: 8rem; padding: var(--space-xs); border: var(--rule-hair) solid var(--color-rule-2); border-radius: var(--radius-input); background: var(--color-paper); color: var(--color-ink); font: var(--text-xs)/1.4 var(--font-mono); }
+      .check button { justify-self: start; padding: var(--space-2xs) var(--space-md); border: 0; border-radius: var(--radius-input); background: var(--color-accent); color: var(--color-accent-ink); font: inherit; font-weight: 600; cursor: pointer; }
+      .verdict { padding: var(--space-sm) var(--space-md); border: var(--rule-hair) solid var(--color-rule-2); border-radius: var(--radius-input); }
+      .verdict { --v: var(--color-rule-2); border-color: var(--v); }
+      .verdict.legit { --v: var(--color-accent); }
+      .verdict.unlikely { --v: oklch(85% 0.16 95); }
+      .verdict.very-unlikely { --v: oklch(75% 0.17 55); }
+      .verdict.impossible { --v: oklch(68% 0.2 25); }
+      .verdict strong { color: var(--v); font-size: var(--text-lg); }
+      .verdict p, .verdict ul { margin: var(--space-3xs) 0 0; }
+      .levels { display: grid; gap: var(--space-3xs); margin: 0; padding-left: 1.2em; }
+    </style>
+  </head>
+  <body class="doc-page">
+    <div class="doc-layout">
+      <main class="doc check">
+        <header class="doc-intro">
+          <h1>Clicker claim check</h1>
+          <p class="lede">For mods. Paste a Brawlback Clicker claim code, or pick the claim file, and check whether the save's timeline is actually possible.</p>
+        </header>
+        <textarea id="code" placeholder="BBCLAIM1.…" spellcheck="false"></textarea>
+        <input type="file" id="file" accept=".txt,text/plain" />
+        <button type="button" id="run">Check</button>
+        <div id="out"></div>
+        <div class="note">
+          <p>How it works: every purchase and every bonus in the save is replayed in order.</p>
+          <ul class="levels">
+            <li><strong>Impossible</strong> (red): a purchase cost more than everything they could have made by then. That's their upgrades and tech running the whole time on the stages they picked, plus every bonus at its largest, plus hand clicks at the game's cap of 10 per second, each worth as much as a click could be at that point. Also tech bought before it unlocks or twice, stage switches that break the rules (too soon, before stages unlock, or straight back to the last stage), small shines caught closer together than the game spawns them, a free-frames bonus bigger than the game gives, bad dates, or a badge they hadn't reached yet.</li>
+            <li>Otherwise it works out the <em>least</em> time the game had to be open to afford every purchase, and adds warning points for things real players rarely do: having the game open most of every day, clicking very fast by hand for the whole run, and never taking a break of 4 hours or more.</li>
+            <li><strong>Looks legit</strong> (green): no points. <strong>Plausible but unlikely</strong> (yellow): 1 or 2. <strong>Very unlikely</strong> (orange): 3 or more.</li>
+          </ul>
+          <p>Reaching the badge takes about <span id="badge-hours"></span> hours with the game open when idling and ignoring the small shines: about 5 to 6 days nonstop, 3 weeks or so for most players. Clicking, catching shines and picking stages well brings it down to roughly 60 to 90 hours. Even green means possible, not proven, so use judgment.</p>
+        </div>
+      </main>
+    </div>
+    <script>
+      const { UPGRADES, TECH, TECH_BASE, STAGES, STAGE_BASE, STAGE_COOLDOWN, STAGE_UNLOCK, BUFFS, SHINE, BADGE_CPS, BADGE_OPEN_HOURS, MAX_CLICKS_PER_SEC, cost, rateOf, clickShare, shineRate, buffTime, unlocked } =
+        window.BRAWLBACK_CLICKER;
+      const out = document.getElementById("out");
+      document.getElementById("badge-hours").textContent = BADGE_OPEN_HOURS;
+      const fmt = (n) => Math.floor(n).toLocaleString("en-US");
+      const hours = (ms) => (ms < 3600000 ? `${Math.round(ms / 60000)} min` : `${(ms / 3600000).toFixed(1)} h`);
+
+      async function decode(code) {
+        code = code.trim();
+        const [prefix, body] = code.split(".");
+        if (prefix === "BBCLAIM0") return JSON.parse(decodeURIComponent(escape(atob(body))));
+        if (prefix !== "BBCLAIM1" || !body) throw new Error("That doesn't look like a claim code.");
+        const binary = atob(body.replace(/-/g, "+").replace(/_/g, "/"));
+        const bytes = Uint8Array.from(binary, (c) => c.charCodeAt(0));
+        const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"));
+        return JSON.parse(await new Response(stream).text());
+      }
+
+      // Impossible things fail (red). Warnings add points, which set the verdict from green to orange.
+      function check(d) {
+        const impossible = [];
+        const warnings = []; // [points, text]
+        if (d.v !== 2) impossible.push(`Unknown claim version ${d.v}. Version 1 codes came from a test build before launch.`);
+        if (!d.s || !d.m) impossible.push(`The save never recorded reaching ${fmt(BADGE_CPS)} FPS.`);
+        if (d.s > Date.now() || d.m > Date.now()) impossible.push("Timestamps are in the future.");
+        const elapsed = d.m - d.s;
+        if (elapsed <= 0) impossible.push("Reached the badge before the save started.");
+        if (d.c > MAX_CLICKS_PER_SEC * (elapsed / 1000)) impossible.push(`${fmt(d.c)} hand clicks is more than ${MAX_CLICKS_PER_SEC}/sec for the whole run.`);
+
+        // Replay purchases to know base FPS and tech owned at any time.
+        const log = Array.isArray(d.l) ? d.l : [];
+        const steps = []; // [ms, FPS from then on, tech owned]
+        {
+          const owned = UPGRADES.map(() => 0);
+          const has = TECH.map(() => false);
+          let lastT = 0;
+          for (let k = 0; k < log.length; k += 2) {
+            const i = log[k], t = log[k + 1] * 100;
+            if (!(t >= lastT)) break; // reported in the main pass
+            if (i >= TECH_BASE) {
+              if (!TECH[i - TECH_BASE]) break;
+              if (has[i - TECH_BASE]) continue; // repeat, reported in the main pass
+              has[i - TECH_BASE] = true;
+            } else if (UPGRADES[i]) owned[i]++;
+            else break;
+            steps.push([t, rateOf(owned, has), has.slice()]);
+            lastT = t;
+          }
+        }
+        const NONE = [0, 0, []];
+        const stepAt = (t) => {
+          let found = NONE;
+          for (const step of steps) {
+            if (step[0] > t) break;
+            found = step;
+          }
+          return found;
+        };
+        const rateAt = (t) => stepAt(t)[1];
+        const hasAt = (t) => stepAt(t)[2];
+
+        // Stage switches: check unlock, cooldown and Dave's Stupid Rule, and build the timeline.
+        const events = Array.isArray(d.e) ? d.e : [];
+        const stageLine = [[0, 0]]; // [ms, stage id]
+        {
+          let current = 0, previous = -1, lastSwitch = -Infinity, n = 0;
+          for (let k = 0; k < events.length; k += 3) {
+            if (!(events[k] >= STAGE_BASE)) continue;
+            const id = events[k] - STAGE_BASE, t = events[k + 1] * 100;
+            const label = `Stage switch #${++n}`;
+            if (!STAGES[id] || !(t >= 0)) { impossible.push(`${label} is malformed.`); break; }
+            if (t - lastSwitch < STAGE_COOLDOWN * 1000 - 1000) impossible.push(`${label} (to ${STAGES[id].name} at ${hours(t)}) came ${Math.round((t - lastSwitch) / 1000)} s after the last one. The game waits ${STAGE_COOLDOWN} s.`);
+            if (id === current) impossible.push(`${label} picks ${STAGES[id].name}, the stage they were already on.`);
+            if (id === previous) impossible.push(`${label} goes straight back to ${STAGES[id].name}, which Dave's Stupid Rule blocks.`);
+            if (rateAt(t + 200) < STAGE_UNLOCK) impossible.push(`${label} (at ${hours(t)}) came before stage select unlocks at ${STAGE_UNLOCK} FPS.`);
+            previous = current;
+            current = id;
+            lastSwitch = t;
+            stageLine.push([t, id]);
+          }
+        }
+        const switches = stageLine.length - 1;
+        // Largest value of a stage effect between two times.
+        const maxIn = (from, to, key) => {
+          let most = 0;
+          stageLine.forEach(([at, id], j) => {
+            const until = j + 1 < stageLine.length ? stageLine[j + 1][0] : Infinity;
+            if (until > from && at <= to) most = Math.max(most, STAGES[id][key]);
+          });
+          return most;
+        };
+        // Production between two times at a fixed base rate.
+        const producedBetween = (from, to, rate) => {
+          let total = 0;
+          stageLine.forEach(([at, id], j) => {
+            const until = j + 1 < stageLine.length ? stageLine[j + 1][0] : Infinity;
+            const overlap = Math.min(to, until) - Math.max(from, at);
+            if (overlap > 0) total += (rate * STAGES[id].prod * overlap) / 1000;
+          });
+          return total;
+        };
+
+        // Bonuses: the largest payout each could have given, accounting for tech and stages.
+        const bonuses = []; // [ms, max frames]
+        let caught = 0, lastShine = null, lastWelcome = null, welcomes = 0;
+        for (let k = 0; k < events.length; k += 3) {
+          if (events[k] >= STAGE_BASE) continue;
+          const b = BUFFS[events[k]], t = events[k + 1] * 100, amount = events[k + 2];
+          const label = `Bonus #${k / 3 + 1}`;
+          if (!b || !(t >= 0) || !(amount >= 0)) { impossible.push(`${label} is malformed.`); break; }
+          if (b.every) {
+            // Welcome back: at most once per `every` seconds.
+            if (lastWelcome !== null && t - lastWelcome < b.every * 1000 - 1000) impossible.push(`${label} (${b.name} at ${hours(t)}) came only ${hours(t - lastWelcome)} after the last one.`);
+            lastWelcome = t;
+            welcomes++;
+          } else {
+            // Small shines: no sooner than SHINE.MIN after the last, at the fastest allowed rate.
+            if (lastShine !== null) {
+              const fastest = shineRate(hasAt(t + 200), { shineRate: maxIn(lastShine, t, "shineRate") });
+              const gap = (SHINE.MIN / fastest) * 1000;
+              if (t - lastShine < gap - 1000) impossible.push(`${label} (a small shine at ${hours(t)}) was caught ${Math.round((t - lastShine) / 1000)} s after the last one. With their tech and stages, the game spawns them at least ${Math.round(gap / 1000)} s apart.`);
+            }
+            lastShine = t;
+            caught++;
+          }
+          const secs = b.dump ? b.secs : b.secs * buffTime(hasAt(t + 200), { buffTime: maxIn(t - 1000, t + 1000, "buffTime") });
+          const endT = t + secs * 1000 + 200;
+          const end = rateAt(endT);
+          let most = 0;
+          if (b.dump) {
+            most = rateAt(t + 200) * b.secs + 25;
+            if (amount > most * 1.001 + 1) impossible.push(`${label} (${b.name} at ${hours(t)}) gave ${fmt(amount)} frames, but could give at most ${fmt(most)}.`);
+            most = amount;
+          } else if (b.prod) most = b.prod * end * secs * maxIn(t, endT, "prod");
+          else if (b.click) most = b.click * MAX_CLICKS_PER_SEC * secs * (1 + clickShare(hasAt(endT)) * end) * maxIn(t, endT, "click");
+          bonuses.push([t, most]);
+        }
+
+        const owned = UPGRADES.map(() => 0);
+        const has = TECH.map(() => false);
+        let rate = 0, produced = 0, spent = 0, lastT = 0, reachedAt = null, unaffordable = 0;
+        let bonusTotal = 0, bonusBank = 0, nextBonus = 0;
+        let minOpen = 0; // minimum open time (ms)
+        let clicksLeft = d.c || 0;
+        const times = [];
+        for (let k = 0; k < log.length; k += 2) {
+          const i = log[k], t = log[k + 1] * 100;
+          const tech = i >= TECH_BASE ? TECH[i - TECH_BASE] : null;
+          const u = tech ? null : UPGRADES[i];
+          const label = `Purchase #${k / 2 + 1}`;
+          if ((!u && !tech) || !(t >= lastT)) { impossible.push(`${label} is malformed or out of order.`); break; }
+          if (tech && has[tech.id]) { impossible.push(`${label} buys the tech ${tech.name} a second time.`); break; }
+          if (tech && !unlocked(tech, owned, rate)) impossible.push(`${label} (the tech ${tech.name} at ${hours(t)}) came before it unlocks.`);
+          produced += producedBetween(lastT, t, rate);
+          for (; nextBonus < bonuses.length && bonuses[nextBonus][0] <= t + 200; nextBonus++) {
+            bonusTotal += bonuses[nextBonus][1];
+            bonusBank += bonuses[nextBonus][1];
+          }
+          // FPS and tech only go up, so no earlier click was worth more than one now.
+          const clickMax = (1 + clickShare(has) * rate) * maxIn(0, t, "click");
+          const available = produced + bonusTotal + Math.min(d.c, MAX_CLICKS_PER_SEC * (t / 1000)) * clickMax - spent;
+          const price = tech ? tech.cost : cost(u, owned[i]);
+          const name = tech ? `the tech ${tech.name}` : u.name;
+          // Allow for times rounded to 0.1 s.
+          const slack = rate * 0.2 + price * 0.001 + 1;
+          if (available + slack < price && ++unaffordable <= 5) {
+            impossible.push(`${label} (${name} at ${hours(t)}) cost ${fmt(price)}, but they could have had at most ${fmt(available)}.`);
+          }
+          // Fastest possible way to earn it: bonuses, then capped clicking plus production, then
+          // production alone. A lower bound.
+          const fromBonus = Math.min(bonusBank, price);
+          bonusBank -= fromBonus;
+          const need = price - fromBonus;
+          const prodRate = rate * maxIn(lastT, t, "prod");
+          const clickingRate = prodRate + MAX_CLICKS_PER_SEC * clickMax;
+          let secs = need / clickingRate;
+          if (secs * MAX_CLICKS_PER_SEC > clicksLeft) {
+            const clickSecs = clicksLeft / MAX_CLICKS_PER_SEC;
+            const rest = need - clickSecs * clickingRate;
+            secs = clickSecs + (prodRate > 0 ? rest / prodRate : Infinity);
+            clicksLeft = 0;
+          } else {
+            clicksLeft -= secs * MAX_CLICKS_PER_SEC;
+          }
+          minOpen += Math.min(secs, (t - lastT) / 1000 + 1) * 1000;
+
+          spent += price;
+          if (tech) has[tech.id] = true;
+          else owned[i]++;
+          rate = rateOf(owned, has);
+          lastT = t;
+          times.push(t);
+          if (reachedAt === null && rate >= BADGE_CPS) reachedAt = t;
+        }
+        if (unaffordable > 5) impossible.push(`…and ${fmt(unaffordable - 5)} more purchases they couldn't have afforded.`);
+        if (reachedAt === null) impossible.push(`Their purchases only add up to ${fmt(rate)} FPS, not ${fmt(BADGE_CPS)}.`);
+        else if (elapsed + 60000 < reachedAt) impossible.push("Claims the badge before buying enough upgrades to reach it.");
+
+        // Each catch needs open time.
+        const fastestEver = shineRate(TECH.map(() => true), { shineRate: Math.max(...STAGES.map((st) => st.shineRate)) });
+        if (caught) minOpen = Math.max(minOpen, (SHINE.FIRST + ((caught - 1) * SHINE.MIN) / fastestEver) * 1000);
+
+        // Share of the run the game must have been open.
+        const openShare = elapsed > 0 ? Math.min(minOpen / elapsed, 1) : 1;
+        const perDay = (openShare * 24).toFixed(1);
+        if (openShare >= 0.85) warnings.push([2, `The game had to be open about ${perDay} hours a day for the whole run. Possible on a PC that's never off, but rare.`]);
+        else if (openShare >= 0.6) warnings.push([1, `The game had to be open about ${perDay} hours a day for the whole run. Dedicated, but on the high side.`]);
+
+        // Clicks per second over the minimum open time.
+        const clickRate = minOpen > 0 ? d.c / (minOpen / 1000) : 0;
+        if (clickRate >= 8) warnings.push([2, `${clickRate.toFixed(1)} hand clicks/sec on average across all the time the game was open. That's autoclicker territory.`]);
+        else if (clickRate >= 3) warnings.push([1, `${clickRate.toFixed(1)} hand clicks/sec on average across all the time the game was open. Very committed clicking.`]);
+
+        // Real players show long breaks most days.
+        const days = Math.floor(elapsed / 86400000);
+        let sleepless = 0, busyDays = 0;
+        for (let day = 0; day < days; day++) {
+          const from = day * 86400000, to = from + 86400000;
+          const inDay = times.filter((t) => t >= from && t < to);
+          if (inDay.length < 3) continue;
+          busyDays++;
+          let longest = Math.max(inDay[0] - from, to - inDay[inDay.length - 1]);
+          for (let j = 1; j < inDay.length; j++) longest = Math.max(longest, inDay[j] - inDay[j - 1]);
+          if (longest < 4 * 3600000) sleepless++;
+        }
+        if (busyDays >= 2) {
+          const share = sleepless / busyDays;
+          if (share >= 0.5) warnings.push([2, `No break of 4+ hours in ${sleepless} of ${busyDays} active days. Either they never slept or something bought upgrades for them.`]);
+          else if (share >= 0.25) warnings.push([1, `No break of 4+ hours in ${sleepless} of ${busyDays} active days.`]);
+        }
+
+        const points = warnings.reduce((sum, [p]) => sum + p, 0);
+        const level = impossible.length ? "impossible" : points >= 3 ? "very-unlikely" : points >= 1 ? "unlikely" : "legit";
+        return { level, impossible, warnings, elapsed, minOpen, openShare, purchases: log.length / 2, rate, caught, welcomes, switches, tech: has.filter(Boolean).length };
+      }
+
+      const VERDICTS = {
+        legit: ["Looks legit", "Nothing unusual. Grant the badge."],
+        unlikely: ["Plausible but unlikely", "Could be a dedicated player. Worth a quick chat before granting."],
+        "very-unlikely": ["Very unlikely", "Several things a real player rarely does, all at once. Ask questions before granting."],
+        impossible: ["Impossible", "This timeline can't happen in the game. The save was edited."],
+      };
+
+      function show(d, r) {
+        const [title, advice] = VERDICTS[r.level];
+        out.className = `verdict ${r.level}`;
+        out.replaceChildren();
+        const add = (tag, text, parent = out) => parent.appendChild(Object.assign(document.createElement(tag), { textContent: text }));
+        add("strong", title);
+        add("p", advice);
+        add("p", `Launcher username: ${d.n || "(none)"}`);
+        add("p", `Started ${new Date(d.s).toLocaleString()} · reached the badge ${d.m ? new Date(d.m).toLocaleString() : "never"} · took ${(r.elapsed / 86400000).toFixed(1)} days`);
+        add("p", `Game open at least ${hours(r.minOpen)} (${Math.round(r.openShare * 100)}% of the run) · ${fmt(r.purchases)} purchases · ${fmt(d.c)} hand clicks · ${fmt(r.rate)} FPS at the end`);
+        add("p", `${fmt(r.caught)} small shines caught · ${fmt(r.welcomes)} welcome back bonuses · ${fmt(r.tech)} tech · ${fmt(r.switches)} stage switches`);
+        const items = r.impossible.length ? r.impossible : r.warnings.map(([p, text]) => `${text} (+${p})`);
+        if (items.length) {
+          const ul = out.appendChild(document.createElement("ul"));
+          items.forEach((text) => add("li", text, ul));
+        }
+      }
+
+      async function run() {
+        try {
+          const d = await decode(document.getElementById("code").value);
+          show(d, check(d));
+        } catch (error) {
+          out.className = "verdict fail";
+          out.textContent = `Couldn't read that code: ${error.message}`;
+        }
+      }
+
+      document.getElementById("run").addEventListener("click", run);
+      document.getElementById("file").addEventListener("change", async (event) => {
+        const file = event.target.files[0];
+        if (!file) return;
+        document.getElementById("code").value = await file.text();
+        run();
+      });
+    </script>
+  </body>
+</html>

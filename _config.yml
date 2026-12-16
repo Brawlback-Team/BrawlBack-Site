@@ -1,4 +1,4 @@
-# Using Jekyll here for repeatable components (the footer)
+# Jekyll is only used for includes (footer, theme).
 defaults:
   - scope:
       path: ""

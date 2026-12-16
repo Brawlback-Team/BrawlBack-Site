@@ -9,21 +9,25 @@
     <meta name="description" content="Brawlback: rollback play for Wii and GameCube." />
     <title>Brawlback</title>
     <link rel="icon" type="image/svg+xml" href="assets/favicon.svg" />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400&family=Geist:wght@100..900&display=swap" rel="stylesheet" />
+    <link rel="preload" href="assets/fonts/bricolage-grotesque-latin.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="assets/fonts/geist-latin.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="stylesheet" href="styles.css" />
+    {% include theme.html %}
+    <script src="assets/site.js" defer></script>
+    <script src="assets/news-badge.js" defer></script>
+    <script src="assets/hero-intro.js" defer></script>
   </head>
   <body>
     <header class="site-header">
       <a class="brand-link" href="index.html" aria-label="Brawlback home">
         <svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 662.04 624.51"><g fill="currentColor"><path d="M205.68,269.48l101.79,58.77v117.54l-101.79,58.77-101.79-58.77v-117.54l101.79-58.77M205.68,149.51L0,268.26v237.5l205.68,118.75,205.68-118.75v-237.5l-205.68-118.75h0Z"/><polygon points="540.07 191.66 540.07 191.64 540.05 191.65 333.68 72.5 332.79 192.19 436.07 251.82 436.07 370.72 540.07 429.73 540.07 191.66 540.07 191.66 540.07 191.66"/><polygon points="662.04 119.16 662.04 119.14 662.02 119.15 455.65 0 454.76 119.69 558.04 179.32 558.04 298.22 662.04 357.23 662.04 119.16 662.04 119.16 662.04 119.16"/></g></svg>
-        <span>Brawlback</span>
       </a>
       <nav class="site-nav" aria-label="Site">
         <a href="index.html" aria-current="page">Home</a>
+        <a href="News/index.html">News</a>
         <a href="faq/index.html">FAQ</a>
-        <a href="guides/game-configs.html">Game Configs</a>
+        <a href="guides/configs.html">Configs</a>
+        <a href="https://discord.com/invite/dzYRN32k4D" target="_blank" rel="noopener noreferrer">Discord</a>
         <a href="guides/credits.html">Credits</a>
       </nav>
     </header>
@@ -33,7 +37,7 @@
       </h1>
 
       <div class="intro">
-        <h2>Rollback play for GameCube and Wii.</h2>
+        <h2>Rollback play for Wii and GameCube.</h2>
         <p>Smooth online matches with built-in matchmaking for Brawl, Project+, and more. All built into one easy-to-use client.</p>
       </div>
 
@@ -53,7 +57,7 @@
       </nav>
       <script>
       (async () => {
-        // Releases have a version number associated with the file name
+        // Use the latest release's files if they exist.
         const repo = "Brawlback-Team/brawlback-client";
         try {
           const res = await fetch(`https://api.github.com/repos/${repo}/releases/latest`);
@@ -69,12 +73,11 @@
                 `https://github.com/${repo}/releases/download/${tag_name}/${file}`;
             }
           }
-        } catch { /* use v1.0.0 if we can't find latest */ }
+        } catch { /* keep the v1.0.0 links */ }
       })();
     </script>
       <script>
-      // Feeds cursor position to download button glow in styles.css:
-      // --gx/--gy run from -1 to 1 across the button.
+      // Cursor position for the download button glow (--gx/--gy, -1 to 1).
       for (const button of document.querySelectorAll(".downloads .primary")) {
         button.addEventListener("pointermove", (event) => {
           const box = button.getBoundingClientRect();
@@ -93,7 +96,7 @@
         <ul class="highlight-list">
           <li class="highlight">
             <h3>Netplay from the future.</h3>
-            <p>Play seamlessly with anyone, from anywhere in the world, lag-free. <br>No caveats.</p>
+            <p>Play seamlessly with anyone, from anywhere in the world, lag-free.</p>
           </li>
           <li class="highlight">
             <h3>Queue up, or play with friends.</h3>
@@ -113,5 +116,51 @@
     <footer class="site-footer">
       {% include footer.html %}
     </footer>
+    <script>
+      // Clicker loader. Loads the game after the intro (or on the first logo click) and
+      // opens it after 5 logo clicks within 4 seconds.
+      (() => {
+        const logo = document.querySelector(".brand-full-logo");
+        if (!logo) return;
+        let loading = null;
+        let ready = false;
+        const add = (el) => new Promise((done, fail) => {
+          el.onload = done;
+          el.onerror = fail;
+          document.head.append(el);
+        });
+        const script = (src) => {
+          const el = document.createElement("script");
+          el.src = src;
+          el.async = false;
+          return add(el);
+        };
+        const load = () => (loading ||= (() => {
+          const css = document.createElement("link");
+          css.rel = "stylesheet";
+          css.href = "assets/clicker/clicker.css";
+          return Promise.all([add(css), script("assets/clicker/clicker-data.js"), script("assets/clicker/clicker.js")])
+            .then(() => new Promise((frame) => requestAnimationFrame(() => requestAnimationFrame(frame))))
+            .then(() => (ready = true))
+            .catch(() => (loading = null)); // retry on the next click
+        })());
+
+        let clicks = [];
+        logo.addEventListener("click", () => {
+          load();
+          const now = performance.now();
+          clicks = clicks.filter((t) => now - t < 4000).concat(now);
+          if (clicks.length < 5) return;
+          clicks = [];
+          if (ready) window.brawlbackClickerOpen();
+          else load().then(() => ready && window.brawlbackClickerOpen());
+        });
+
+        const idle = () => (window.requestIdleCallback ? requestIdleCallback(load, { timeout: 2000 }) : load());
+        const later = () => setTimeout(idle, Math.max(0, 2200 - performance.now()));
+        if (document.readyState === "complete") later();
+        else addEventListener("load", later, { once: true });
+      })();
+    </script>
   </body>
 </html>

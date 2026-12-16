@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="robots" content="noindex" />
+    <title>Hero intro · Brawlback</title>
+    <link rel="icon" type="image/svg+xml" href="../assets/favicon.svg" />
+    <link rel="preload" href="../assets/fonts/geist-latin.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="stylesheet" href="../styles.css" />
+    <script src="../assets/site.js"></script>
+    <!-- Temporary page: the homepage logo intro on its own. Shift + A replays, F toggles fullscreen. -->
+    <style>
+      html, body { height: 100%; }
+      body { margin: 0; overflow: hidden; background: var(--color-paper); }
+      .stage { height: 100%; }
+      .stage .landing { box-sizing: border-box; height: 100%; padding: 0; }
+      /* Center the lattice and glow on the logo */
+      .stage .landing::before {
+        -webkit-mask-image: radial-gradient(ellipse 50% 50% at 50% 50%, #000 0%, rgb(0 0 0 / 0.45) 35%, transparent 68%);
+        mask-image: radial-gradient(ellipse 50% 50% at 50% 50%, #000 0%, rgb(0 0 0 / 0.45) 35%, transparent 68%);
+      }
+      .stage .landing::after {
+        background: radial-gradient(ellipse 55% 38% at 50% 50%, color-mix(in oklch, var(--color-accent) 13%, transparent), transparent 70%);
+      }
+      .stage .brand-full-logo { max-width: min(78vw, 1100px); }
+      .hint {
+        position: fixed;
+        bottom: 24px;
+        left: 50%;
+        translate: -50% 0;
+        margin: 0;
+        color: var(--color-muted);
+        font-size: var(--text-xs);
+        transition: opacity 300ms;
+      }
+      .hint kbd { font: inherit; color: var(--color-ink); }
+      .is-playing .hint, :fullscreen .hint { opacity: 0; }
+      :fullscreen body { cursor: none; }
+    </style>
+  </head>
+  <body>
+    <div class="stage" aria-live="polite"></div>
+    <p class="hint"><kbd>Shift + A</kbd> to play · <kbd>F</kbd> for fullscreen</p>
+
+    <template id="hero">
+      <main class="landing">
+        <h1 class="brand-full-logo">
+                <svg role="img" aria-label="Brawlback" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1647 624.19"><g fill="currentColor"><path d="M206,269.12l102,58.89v117.78l-102,58.89-102-58.89v-117.78l102-58.89M205.5,149.61L0,268.26v237.29l205.5,118.65,205.5-118.65v-237.29l-205.5-118.65h0Z"/><polygon points="540 191.55 540 191.41 539.98 191.42 334 72.5 333.11 192.19 436 251.59 436 370.6 540 429.62 540 191.55 540 191.55 540 191.55"/><polygon points="662 119.05 662 118.91 661.98 118.92 456 0 455.11 119.69 558 179.09 558 298.1 662 357.12 662 119.05 662 119.05 662 119.05"/><path d="M569,485.91v-41h-133v87h133v-42h-9v-4h9ZM547,505.91h-88v-6h88v6ZM547,475.91h-88v-6h88v6Z"/><polygon points="708 444.91 643.67 444.91 639.17 444.91 638.65 445.2 597 468.08 597 444.91 574 444.91 574 531.91 597 531.91 597 495.8 643 470.12 643 469.91 708 469.91 708 444.91"/><path d="M714,444.91v25h111v6h-111v56h133v-87h-133ZM825,505.91h-88v-6h88v6Z"/><polyline points="986 531.91 986 508.44 986 506.91 986 444.91 963 444.91 963 506.91 931 506.91 931 444.91 908 444.91 908 506.91 875 506.91 875 444.91 852 444.91 852 531.91"/><polyline points="1125 531.91 1125 506.91 1015 506.91 1015 444.91 992 444.91 992 531.91"/><path d="M1255,450.91v-6h-119v-31h-5v118h124M1249,524.91h-113v-74h113v74Z"/><path d="M1261,531.91h125v-6.72h0v-80.28h-125v6h119v33h-119M1267,524.91v-34h113v34h-113Z"/><polygon points="1516 450.91 1516 444.91 1397.13 444.91 1391 444.91 1391 451.63 1391 525.2 1391 531.91 1397.13 531.91 1516 531.91 1516 524.91 1397 524.91 1397 450.91 1516 450.91"/><polygon points="1647 450.87 1647 444.91 1643.86 444.91 1585.4 484.91 1528 484.91 1528 413.91 1522 413.91 1522 531.91 1528 531.91 1528 491.91 1584.95 491.91 1643.86 531.91 1647 531.91 1647 526.59 1595.93 491.91 1591.24 488.73 1596.37 485.25 1647 450.87"/></g></svg>
+              </h1>
+      </main>
+    </template>
+
+    <script>
+      (() => {
+        const stage = document.querySelector(".stage");
+        const hero = document.querySelector("#hero");
+        let runs = 0;
+
+        // Re-insert the logo to restart the CSS animations, and rerun the canvas part.
+        function play() {
+          stage.replaceChildren(hero.content.cloneNode(true));
+          document.body.classList.add("is-playing");
+          const script = document.createElement("script");
+          script.src = `../assets/hero-intro.js?run=${++runs}`;
+          document.body.append(script);
+          script.onload = () => script.remove();
+        }
+
+        function toggleFullscreen() {
+          if (document.fullscreenElement) document.exitFullscreen();
+          else document.documentElement.requestFullscreen().catch(() => {});
+        }
+
+        addEventListener("keydown", (event) => {
+          if (event.repeat || event.ctrlKey || event.metaKey || event.altKey) return;
+          if (event.shiftKey && event.key.toUpperCase() === "A") {
+            event.preventDefault();
+            play();
+          } else if (!event.shiftKey && event.key.toLowerCase() === "f") {
+            toggleFullscreen();
+          }
+        });
+      })();
+    </script>
+  </body>
+</html>
