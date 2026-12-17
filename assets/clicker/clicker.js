@@ -16,10 +16,18 @@
     STAGE_UNLOCK,
     BUFFS,
     WELCOME,
+    SMASH,
+    SMASH_BALL,
     SHINE,
     MILESTONES,
     BADGE_CPS,
     MAX_CLICKS_PER_SEC,
+    BOARD,
+    BOARD_BASE,
+    MEDALS,
+    medalRank,
+    medalMult,
+    boardRate,
     boost,
     rateOf,
     clickShare,
@@ -33,7 +41,7 @@
 
   // startedAt, clicks, log, events and millionAt are what claim codes are checked against.
   // log: [upgrade index, tenths of a second since start] per purchase.
-  // events: [buff or stage id, tenths of a second since start, frames given].
+  // events: [buff, stage or board id, tenths of a second since start, frames given].
   const fresh = () => ({
     v: VERSION,
     name: "",
@@ -62,9 +70,13 @@
     stage: 0,
     lastStage: -1, // previous stage (Dave's Stupid Rule)
     stageAt: 0,
+    clears: 0, // Break the Targets boards cleared and failed
+    fails: 0,
+    best: 0, // fastest clear (ms), 0 for none yet
+    nextBoard: BOARD.FIRST, // seconds of play after boards unlock until the next one
   });
   // Renamed buildings (saves store counts by name)
-  const RENAMED = { "Rollback Server": "The Brawl Revival" };
+  const RENAMED = { "Rollback Server": "The Brawl Revival", "Online Ranked Grind": "Coney's Fanbase" };
   function renamed(ownedByName) {
     const out = { ...ownedByName };
     for (const [from, to] of Object.entries(RENAMED)) {
@@ -90,6 +102,10 @@
 
   const owned = (u) => state.owned[u.name] || 0;
   const counts = () => UPGRADES.map(owned);
+  // Retired upgrades and tech stay in the data for old saves, but can't be bought any more.
+  const LIVE_UPGRADES = UPGRADES.filter((u) => !u.retired);
+  const LIVE_TECH = TECH.filter((t) => !t.retired);
+  const liveTechOwned = () => LIVE_TECH.filter((t) => state.tech.includes(t.id)).length;
   // Cached until the next purchase. Clear with ratesChanged().
   let hasCache = null;
   const has = () => hasCache || (hasCache = TECH.map((t) => state.tech.includes(t.id)));
@@ -99,7 +115,7 @@
     rateCache = -1;
     hasCache = null;
   };
-  // The badge moved from 26M to 100M FPS. A badge time recorded below the current threshold is
+  // The badge moved from 26M to 100M to 200M FPS. A badge time recorded below the current threshold is
   // stale (its claim code would fail the checker), so drop it and let the player earn it again.
   const clearStaleBadge = () => {
     if (state.millionAt && cps() < BADGE_CPS) {
@@ -111,7 +127,8 @@
   const stage = () => STAGES[state.stage] || STAGES[0];
   const active = (b) => (state.buffs[b.id] || 0) > Date.now();
   const buffBoost = () => BUFFS.reduce((sum, b) => sum + (b.prod && active(b) ? b.prod : 0), 0);
-  const prodMult = () => stage().prod * (1 + buffBoost());
+  const prodMult = () => stage().prod * (1 + buffBoost()) * medalMult(state.clears);
+  const boardsOpen = () => cps() >= BOARD.UNLOCK || state.clears + state.fails > 0;
   const clickMult = () => (1 + BUFFS.reduce((sum, b) => sum + (b.click && active(b) ? b.click : 0), 0)) * stage().click;
   const clickValue = () => (1 + clickShare(has()) * cps()) * clickMult();
   const stamp = () => Math.round((Date.now() - state.startedAt) / 100);
@@ -162,6 +179,8 @@
     { at: 3000000, name: "Grand finals energy", rain: 50, fx: { glow: 36, shadow: 100, pulse: 1.12, beat: 0.5, spin: 2.5, hot: 1, rings: 1.1, rays: 11, vignette: 1, shake: 1 } },
     { at: 10000000, name: "Eight-figure framerate", rain: 58, fx: { glow: 40, shadow: 110, pulse: 1.13, beat: 0.42, spin: 1.8, hot: 1, rings: 0.8, rays: 8, vignette: 1, shake: 2, hue: 1 } },
     { at: 20000000, name: "Touch grass", rain: 66, fx: { glow: 44, shadow: 120, pulse: 1.14, beat: 0.36, spin: 1.2, hot: 1, rings: 0.55, rays: 5, vignette: 1, shake: 3, hue: 1 } },
+    { at: 50000000, name: "Brawl was a perfect game", rain: 70, fx: { glow: 46, shadow: 126, pulse: 1.145, beat: 0.34, spin: 1.05, hot: 1, rings: 0.48, rays: 4.5, vignette: 1, shake: 3, hue: 1 } },
+    { at: 100000000, name: "Nine-figure framerate", rain: 74, fx: { glow: 48, shadow: 132, pulse: 1.15, beat: 0.32, spin: 0.92, hot: 1, rings: 0.42, rays: 4, vignette: 1, shake: 3.5, hue: 1 } },
     // Badge tier. Keep this gap the biggest.
     { at: BADGE_CPS, name: "Hall of Frame", rain: 80, fx: { glow: 52, shadow: 140, pulse: 1.16, beat: 0.3, spin: 0.8, hot: 1, rings: 0.35, rays: 3, vignette: 1, shake: 4, hue: 1, final: 1 } },
   ];
@@ -172,7 +191,7 @@
   const maxOwned = () => Math.max(0, ...counts());
   const TROPHIES = [
     ["first", "First pick", "Buy your first upgrade.", () => maxOwned() > 0],
-    ["roster", "Full roster", "Own at least one of every upgrade.", () => UPGRADES.every((u) => owned(u) > 0)],
+    ["roster", "Full roster", "Own at least one of every upgrade.", () => LIVE_UPGRADES.every((u) => owned(u) > 0)],
     ["main", "Main material", `Own ${MILESTONES[0]} of one upgrade.`, () => maxOwned() >= MILESTONES[0]],
     ["hundred", "Hundred-hour main", "Own 100 of one upgrade.", () => maxOwned() >= 100],
     ["clicks1", "Warm hands", "Click the shine 1,000 times.", () => state.clicks >= 1000],
@@ -186,12 +205,17 @@
     ["stack", "Double dipping", "Have Final Smash and Welcome back running at the same time.", () => active(BUFFS[0]) && active(WELCOME)],
     ["counterpick", "Counterpick", "Pick a stage other than Battlefield.", () => state.stage !== 0],
     ["dsr", "Dave's Stupid Rule", "Try to go back to the stage you just left.", () => state.flags.dsr],
-    ["teched", "Fully teched", "Own every piece of tech.", () => state.tech.length >= TECH.length],
+    ["teched", "Fully teched", "Own every piece of tech.", () => liveTechOwned() >= LIVE_TECH.length],
     ["late", "Last game, I swear", "Play between 3 and 5 AM.", () => [3, 4].includes(new Date().getHours())],
     ["week", "Weekly regular", "Play on 7 different days.", () => state.days >= 7],
     ["month", "Local legend", "Play on 30 different days.", () => state.days >= 30],
     ["billion", "Director's cut", "Make 1 billion frames in total.", () => state.total >= 1e9],
     ["badge", "Hall of Frame", `Reach ${fmt(BADGE_CPS)} FPS.`, () => cps() >= BADGE_CPS],
+    ["smash", "Final Smash", "Break a Smash Ball.", () => state.flags.smashBall],
+    ["targets1", "Board cleared", "Clear a Break the Targets board.", () => state.clears >= 1],
+    ["fast", "Speedrunner", "Clear a board in under 4 seconds.", () => state.best > 0 && state.best < 4000],
+    ["gold", "Gold medal", "Earn the Gold medal in Break the Targets.", () => medalRank(state.clears) >= MEDALS.findIndex((m) => m.name === "Gold")],
+    ["legend", "Target Smash legend", "Earn the top Break the Targets medal.", () => medalRank(state.clears) === MEDALS.length - 1],
   ].map(([id, name, desc, test]) => ({ id, name, desc, test }));
 
   // Testing (Shift + U I O P): buy what a player would own at a tier. Marks the save as a test save.
@@ -203,12 +227,13 @@
       let best = null;
       let bestValue = Infinity;
       UPGRADES.forEach((u, i) => {
+        if (u.retired) return;
         count[i]++;
         const value = costOf(u, count[i] - 1) / (rateOf(count, got) - r);
         count[i]--;
         if (value < bestValue) [best, bestValue] = [() => count[i]++, value];
       });
-      for (const t of TECH) {
+      for (const t of LIVE_TECH) {
         if (got[t.id] || !unlocked(t, count, r)) continue;
         got[t.id] = true;
         const gain = rateOf(count, got) - r;
@@ -282,7 +307,10 @@
           <p class="clicker-count"><span></span> <span class="clicker-unit">frames</span></p>
           <p class="clicker-cps"></p>
           <ul class="clicker-buffs" aria-label="Active buffs"></ul>
-          <button type="button" class="clicker-stage" data-tool="stages" hidden><span class="clicker-stage-label">Stage</span> <strong></strong></button>
+          <div class="clicker-chips">
+            <button type="button" class="clicker-stage" data-tool="stages" hidden><span class="clicker-stage-label">Stage</span> <strong></strong></button>
+            <button type="button" class="clicker-stage clicker-rank" data-tool="ranking" hidden><span class="clicker-stage-label"></span> <strong></strong><span class="clicker-rank-bar"></span></button>
+          </div>
         </div>
         <button class="clicker-shine" type="button" aria-label="Click the shine"><span class="clicker-rays" aria-hidden="true"><canvas></canvas></span><span class="clicker-glow" aria-hidden="true"></span><span class="clicker-orbit" aria-hidden="true"></span>${hexSvg()}</button>
         <div class="clicker-after">
@@ -307,6 +335,7 @@
           <ul class="clicker-buildings"></ul>
         </div>
       </section>
+      <div class="clicker-alert" aria-hidden="true"></div>
       <div class="clicker-toasts" aria-live="polite"></div>
       <div class="clicker-tip" role="tooltip"></div>
       <form class="clicker-name">
@@ -373,6 +402,7 @@
     }
 
     function buy(u, index) {
+      if (u.retired) return;
       const { n, total } = quote(u);
       if (state.cheese < total) return;
       const rateBefore = cps();
@@ -441,6 +471,10 @@
       unit: $(".clicker-unit"),
       stage: $(".clicker-stage"),
       stageName: $(".clicker-stage strong"),
+      rank: $(".clicker-rank"),
+      rankLabel: $(".clicker-rank .clicker-stage-label"),
+      rankName: $(".clicker-rank strong"),
+      rankBar: $(".clicker-rank-bar"),
 
       techCount: $(".clicker-tech-count"),
       amounts: [...overlay.querySelectorAll("[data-amount]")],
@@ -488,6 +522,7 @@
         setText(hud.next, "You made it to the top.");
       }
 
+      renderRank();
       renderBuffs();
       const boosted = buffBoost() > 0;
       if (overlay.classList.contains("is-boosted") !== boosted) {
@@ -511,7 +546,7 @@
 
     // Tech board: building ×2s on top, everything else below.
     // Tile states: owned, ready, short (can't afford) or locked.
-    const TECH_CODES = ["DE", "DI", "SN", "IC", "LU", "WO", "MA", "GA", "LC", "MW", "MK", "BV", "PN", "LS", "BR", "WC", "HR", "SC", "VO", "IB", "LB", "PS", "MC", "T8", "FD", "IN", "GF", "RK", "SS", "RU", "SP"];
+    const TECH_CODES = ["DE", "DI", "SN", "IC", "LU", "WO", "MA", "GA", "LC", "MW", "MK", "BV", "PN", "LS", "BR", "WC", "HR", "SC", "VO", "IB", "LB", "PS", "MC", "T8", "FD", "IN", "GF", "RD", "SS", "RU", "SP", "TP", "OW", "SW", "MC", "CG"];
     const tip = $(".clicker-tip");
     const techCards = new Map();
     let tipFor = null;
@@ -521,6 +556,7 @@
     const touchedLately = () => performance.now() - touchAt < 1000;
     let tipByTouch = false;
     for (const t of TECH) {
+      if (t.retired && !state.tech.includes(t.id)) continue;
       const li = document.createElement("li");
       li.innerHTML = `<button type="button" class="clicker-techtile" data-state="locked"><span></span></button>`;
       const button = li.querySelector("button");
@@ -605,7 +641,7 @@
           status.className = `clicker-tip-status is-${st}`;
         }
       }
-      setText(hud.techCount, `${state.tech.length}/${TECH.length}`);
+      setText(hud.techCount, `${liveTechOwned()}/${LIVE_TECH.length}`);
     }
 
     // Output of one building type with n copies. Cached until the next purchase.
@@ -637,6 +673,7 @@
       items.forEach((item, index) => {
         const { u, li, button } = item;
         const have = owned(u);
+        if (u.retired && !have) return setFlag(li, "hidden", true);
         const first = costOf(u, have);
         const visible = state.debug || have > 0 || state.cheese >= first || index <= state.shopSeen || !shownNext;
         if (!(have > 0 || state.cheese >= first)) shownNext = true;
@@ -792,6 +829,7 @@
     // Small shine: visible for 10 seconds, gives a random buff.
     let mini = null;
     function spawnShine() {
+      if (cps() >= SMASH_BALL.UNLOCK && Math.random() < SMASH_BALL.CHANCE) return spawnSmashBall();
       mini = document.createElement("button");
       mini.type = "button";
       mini.className = "clicker-mini";
@@ -830,10 +868,241 @@
       });
       overlay.append(el);
     }
+    // Smash Ball: takes the small shine's place. Drifts around and needs SMASH_BALL.HITS clicks.
+    function spawnSmashBall() {
+      const el = (mini = document.createElement("button"));
+      el.type = "button";
+      el.className = "clicker-ball";
+      el.innerHTML = `<span class="clicker-ball-orb"></span>`;
+      const label = (left) => el.setAttribute("aria-label", `Break the Smash Ball: ${left} ${left === 1 ? "hit" : "hits"} left`);
+      label(SMASH_BALL.HITS);
+      const area = overlay.getBoundingClientRect();
+      const spot = () => [area.width * (0.08 + Math.random() * 0.8), area.height * (0.16 + Math.random() * 0.66)];
+      const [x0, y0] = spot();
+      el.style.left = `${x0}px`;
+      el.style.top = `${y0}px`;
+      overlay.append(el);
+      // Wander through a few random points for its whole life.
+      if (!reduceMotion) {
+        const path = [{ translate: "0 0" }];
+        for (let k = 0; k < 4; k++) {
+          const [x, y] = spot();
+          path.push({ translate: `${Math.round(x - x0)}px ${Math.round(y - y0)}px` });
+        }
+        el.animate(path, { duration: SMASH_BALL.LIFE * 1000, easing: "ease-in-out", fill: "forwards" });
+      }
+      let hits = 0;
+      const gone = setTimeout(() => {
+        if (mini !== el) return;
+        mini = null;
+        state.missed++;
+        el.classList.add("is-gone");
+        el.addEventListener("animationend", () => el.remove());
+        if (reduceMotion) el.remove();
+      }, SMASH_BALL.LIFE * 1000);
+      const hit = (event) => {
+        if (event.type === "pointerdown") event.preventDefault();
+        // A press also fires a click afterwards; only count clicks from the keyboard (detail 0).
+        else if (event.detail !== 0) return;
+        if (mini !== el) return;
+        hits++;
+        const at = el.getBoundingClientRect();
+        const cx = at.left + at.width / 2;
+        const cy = at.top + at.height / 2;
+        sparks(cx, cy, 6 + hits * 3, "is-gold");
+        replay(el, "is-hit");
+        label(SMASH_BALL.HITS - hits);
+        if (hits < SMASH_BALL.HITS) return;
+        clearTimeout(gone);
+        mini = null;
+        state.caught++;
+        state.flags.smashBall = true;
+        grant(SMASH);
+        floatText("FINAL SMASH!", cx, cy, "is-gold");
+        sparks(cx, cy, 40, "is-gold", 1.8);
+        flash("is-gold");
+        banner("Smash Ball", "Final Smash!");
+        el.getAnimations().forEach((a) => a.pause());
+        el.classList.add("is-broken");
+        el.addEventListener("animationend", (e) => e.animationName === "clicker-ball-break" && el.remove());
+        if (reduceMotion) el.remove();
+        save();
+      };
+      // pointerdown: a tap counts the moment it lands. click: keyboard.
+      el.addEventListener("pointerdown", hit);
+      el.addEventListener("click", hit);
+    }
     function pickBuff() {
       const pool = BUFFS.filter((b) => b.weight);
       let roll = Math.random() * pool.reduce((sum, b) => sum + b.weight, 0);
       return pool.find((b) => (roll -= b.weight) < 0) || pool[0];
+    }
+
+    // Break the Targets: the rank button offers a board; Play puts every target up at once.
+    let board = null; // { phase: "invite" | "play", until, time, count, decoys, left, end, targets, timers }
+    let boardPanel = false; // the invite panel is open
+    const boardTime = () => Math.max(BOARD.TIME_MIN, BOARD.TIME - BOARD.STEP * medalRank(state.clears));
+    const prize = () => Math.floor(cps() * BOARD.PRIZE_SECS) + 25;
+    const secs = (ms) => (ms / 1000).toFixed(2);
+    // "Boards: 14 targets and 2 decoys, 6.5 s."
+    const boardText = (m) => {
+      const n = MEDALS.indexOf(m);
+      const time = Math.max(BOARD.TIME_MIN, BOARD.TIME - BOARD.STEP * n);
+      return `Boards: ${m.targets} targets${m.decoys ? ` and ${m.decoys} decoys` : ""}, ${MULT.format(time)} s.`;
+    };
+    const clearBoard = () => {
+      if (!board) return;
+      board.timers.forEach(clearTimeout);
+      board.targets.forEach((el) => el.remove());
+      overlay.classList.remove("is-board");
+      board = null;
+      if (boardPanel) panel.hidden = true;
+      render(true);
+    };
+
+    function offerBoard() {
+      // The board is fixed when offered, from the medal at that moment.
+      const { targets: count, decoys } = MEDALS[medalRank(state.clears)];
+      board = { phase: "invite", until: Date.now() + BOARD.ACCEPT * 1000, time: boardTime(), count, decoys, left: count, end: 0, targets: [], timers: [] };
+      board.timers.push(setTimeout(clearBoard, BOARD.ACCEPT * 1000));
+      render(true);
+      // Get noticed: a burst off the button (it keeps pulsing, see clicker.css) and a toast.
+      const at = hud.rank.getBoundingClientRect();
+      if (at.width) sparks(at.left + at.width / 2, at.top + at.height / 2, 24, "is-red", 1.4);
+      toast("Break the Targets", "A board is up! Click Targets next to your stage to play.", "board");
+      banner("Break the Targets", "A board is up!");
+    }
+
+    function playBoard() {
+      if (!board || board.phase !== "invite") return;
+      board.timers.forEach(clearTimeout);
+      board.timers = [];
+      board.phase = "play";
+      boardPanel = false;
+      panel.hidden = true;
+      overlay.classList.add("is-board");
+      banner("Break the Targets", "Ready… GO!");
+      board.timers.push(setTimeout(putTargets, 1200));
+      render(true);
+    }
+
+    // Every target and decoy at once, spread out so none overlap (where there's room).
+    function putTargets() {
+      if (!board || !overlay) return;
+      const area = overlay.getBoundingClientRect();
+      const spots = [];
+      const total = board.count + board.decoys;
+      const gap = total > 12 ? 64 : 72;
+      for (let k = 0; k < total; k++) {
+        let x, y;
+        for (let tries = 0; tries < 60; tries++) {
+          x = 6 + Math.random() * 88;
+          y = 14 + Math.random() * 74;
+          const px = (x / 100) * area.width, py = (y / 100) * area.height;
+          if (spots.every(([sx, sy]) => Math.hypot(px - (sx / 100) * area.width, py - (sy / 100) * area.height) > gap)) break;
+        }
+        spots.push([x, y]);
+      }
+      const set = board;
+      set.end = performance.now() + set.time * 1000;
+      const started = performance.now();
+      spots.forEach(([x, y], k) => {
+        const decoy = k >= set.count;
+        const el = document.createElement("button");
+        el.type = "button";
+        el.className = decoy ? "clicker-target is-decoy" : "clicker-target";
+        el.setAttribute("aria-label", decoy ? "Decoy: don't break it" : "Break the target");
+        el.style.left = `${x}%`;
+        el.style.top = `${y}%`;
+        el.style.setProperty("--life", `${set.time}s`);
+        let broken = false;
+        const hit = (event) => {
+          if (event.type === "pointerdown") event.preventDefault();
+          if (broken || board !== set) return;
+          broken = true;
+          if (decoy) {
+            el.classList.add("is-hit");
+            flash();
+            return endBoard(false, 0, true);
+          }
+          set.left--;
+          set.targets.splice(set.targets.indexOf(el), 1);
+          const at = el.getBoundingClientRect();
+          sparks(at.left + at.width / 2, at.top + at.height / 2, 10, "is-gold");
+          el.classList.add("is-hit");
+          el.addEventListener("animationend", () => el.remove());
+          if (reduceMotion) el.remove();
+          renderRank();
+          if (!set.left) endBoard(true, performance.now() - started);
+        };
+        // pointerdown: a tap counts the moment it lands. click: keyboard.
+        el.addEventListener("pointerdown", hit);
+        el.addEventListener("click", hit);
+        set.targets.push(el);
+        overlay.append(el);
+      });
+      set.timers.push(setTimeout(() => board === set && endBoard(false), set.time * 1000));
+      renderRank();
+    }
+
+    function endBoard(cleared, ms = 0, decoyHit = false) {
+      const { left } = board;
+      const before = medalRank(state.clears);
+      clearBoard();
+      if (cleared) {
+        const amount = prize();
+        const record = !state.best || ms < state.best;
+        if (record) state.best = Math.round(ms);
+        state.cheese += amount;
+        state.total += amount;
+        state.clears++;
+        state.events.push(BOARD_BASE + 1, stamp(), amount);
+        toast("Complete!", `Cleared in ${secs(ms)} s.${record ? " New record!" : ""} +${short(amount)} frames.`, "buff");
+        replay($(".clicker-count"), "is-bump");
+        const after = medalRank(state.clears);
+        if (after > before) {
+          banner("New medal", MEDALS[after].name);
+          toast(`Medal: ${MEDALS[after].name}`, `Production ×${MULT.format(MEDALS[after].mult)}. ${boardText(MEDALS[after])}${MEDALS[after + 1] ? "" : " There's nothing above this."}`, "milestone");
+          replay(hud.rank, "is-pop");
+        }
+      } else {
+        state.fails++;
+        state.events.push(BOARD_BASE, stamp(), 0);
+        toast("Failure", decoyHit ? "You broke a decoy. Another board will come up soon." : `${left} ${left === 1 ? "target" : "targets"} left standing. Another board will come up soon.`);
+      }
+      save();
+      render(true);
+    }
+
+    // Rank button: your medal, a board waiting to be played, or the board in progress.
+    function renderRank() {
+      const setLabel = (text) => hud.rank._label !== text && hud.rank.setAttribute("aria-label", (hud.rank._label = text));
+      const mode = board ? board.phase : "rank";
+      if (hud.rank.dataset.mode !== mode) {
+        hud.rank.dataset.mode = mode;
+        overlay.classList.toggle("is-board-up", mode === "invite");
+      }
+      const open = boardsOpen();
+      setFlag(hud.rank, "hidden", !open);
+      if (!open) return;
+      const n = medalRank(state.clears);
+      if (mode === "invite") {
+        setText(hud.rankLabel, "Targets");
+        setText(hud.rankName, "board's up");
+        setFill(hud.rankBar, (board.until - Date.now()) / (BOARD.ACCEPT * 1000));
+        setLabel("Break the Targets: a board is up. Open to play.");
+      } else if (mode === "play") {
+        const left = board.end ? Math.max(0, board.end - performance.now()) : board.time * 1000;
+        setText(hud.rankLabel, "Targets");
+        setText(hud.rankName, `${board.left} left · ${(left / 1000).toFixed(1)} s`);
+        setFill(hud.rankBar, left / (board.time * 1000));
+        setLabel(`${board.left} targets left.`);
+      } else {
+        setText(hud.rankLabel, "Medal");
+        setText(hud.rankName, MEDALS[n].name);
+        setFill(hud.rankBar, 0);
+        setLabel(`Break the Targets medal: ${MEDALS[n].name}. Open the medals.`);
+      }
     }
 
     $(".clicker-close").addEventListener("click", close);
@@ -841,12 +1110,18 @@
     // Panels
     const showPanel = (title, html, focus = true) => {
       panelRefresh = null;
+      boardPanel = false;
       $("#clicker-panel-title").textContent = title;
       $(".clicker-panel-body").innerHTML = html;
       panel.hidden = false;
       if (focus) panel.querySelector(".clicker-panel-body button:not(:disabled), textarea, .clicker-panel-close")?.focus({ preventScroll: true });
     };
     $(".clicker-panel-close").addEventListener("click", () => (panel.hidden = true));
+    panel.addEventListener("click", (event) => {
+      const act = boardPanel && event.target.closest("[data-act]")?.dataset.act;
+      if (act === "play") playBoard();
+      else if (act === "skip") clearBoard();
+    });
     // The game's looping effects pause behind an open panel (clicker.css, "Paused").
     new MutationObserver(() => overlay?.classList.toggle("is-paused", !panel.hidden)).observe(panel, {
       attributes: true,
@@ -918,6 +1193,27 @@
         // Keep the countdown live while open.
         panelRefresh = wait > 0 ? () => TOOLS.stages(true) : null;
       },
+      ranking() {
+        const best = state.best ? `${secs(state.best)} s` : "none yet";
+        if (board?.phase === "invite") {
+          showPanel(
+            "Break the Targets",
+            `<p>All ${board.count} targets go up at once. Break every one in ${MULT.format(board.time)} seconds to clear the board.${board.decoys ? ` Leave the ${board.decoys} grey decoys alone: break one and the board is over.` : ""}</p>
+             <p>A clear pays ${short(prize())} frames and counts toward your next medal. A miss costs nothing. Your best time: ${best}.</p>
+             <p class="clicker-panel-actions"><button type="button" data-act="play">Play</button><button type="button" data-act="skip">Not now</button></p>`
+          );
+          boardPanel = true; // after showPanel, which clears it
+          return;
+        }
+        if (board?.phase === "play") return;
+        const n = medalRank(state.clears);
+        showPanel(
+          "Break the Targets",
+          `<p>A board comes up every ${BOARD.MIN / 60} to ${BOARD.MAX / 60} minutes of play. Clears earn medals, and each medal multiplies your production. Better medals mean less time on the clock, then more targets, then decoys.</p>
+           <p>Boards cleared: ${fmt(state.clears)} of ${fmt(state.clears + state.fails)} · Best time: ${best}</p>
+           <ul class="clicker-ranks">${MEDALS.map((m, i) => `<li class="${i === n ? "is-current" : i < n ? "is-got" : ""}"><strong>${escapeHtml(m.name)}<small>${m.targets} targets${m.decoys ? `, ${m.decoys} decoys` : ""}</small></strong><span>${m.clears} ${m.clears === 1 ? "clear" : "clears"}</span><span>×${MULT.format(m.mult)}</span></li>`).join("")}</ul>`
+        );
+      },
       badge() {
         showPanel(
           "Hall of Frame",
@@ -950,8 +1246,9 @@
           ["Small shines caught", `${fmt(state.caught)} of ${fmt(state.caught + state.missed)}`],
           ["Time played", hours < 1 ? `${Math.floor(state.played / 60)} min` : `${hours.toFixed(1)} hours`],
           ["Days played", fmt(state.days)],
-          ["Tech owned", `${state.tech.length} of ${TECH.length}`],
+          ["Tech owned", `${liveTechOwned()} of ${LIVE_TECH.length}`],
           ["Stage", stage().name],
+          ...(boardsOpen() ? [["Boards cleared", `${fmt(state.clears)} of ${fmt(state.clears + state.fails)}`], ["Best time", state.best ? `${(state.best / 1000).toFixed(2)} s` : "none yet"], ["Medal", MEDALS[medalRank(state.clears)].name]] : []),
           ["Playing since", state.startedAt ? new Date(state.startedAt).toLocaleDateString() : "today"],
         ];
         showPanel("Stats", `<dl class="clicker-stats">${rows.map(([k, v]) => `<dt>${k}</dt><dd>${escapeHtml(v)}</dd>`).join("")}</dl>`);
@@ -1346,7 +1643,7 @@
     function sparks(x, y, count, kind = "", reach = 1) {
       if (reduceMotion) return;
       count = Math.min(count, 120 - fxLayer.items.length);
-      const color = kind === "is-gold" ? colors.gold : colors.fx;
+      const color = kind === "is-gold" ? colors.gold : kind === "is-red" ? "#e2463f" : colors.fx;
       for (let i = 0; i < count; i++) {
         const angle = Math.random() * Math.PI * 2;
         const dist = (40 + Math.random() * 70) * reach;
@@ -1395,8 +1692,8 @@
     new ResizeObserver(() => requestAnimationFrame(placeShine)).observe($(".clicker-main"));
 
     // Apply a tier's fx as CSS variables and classes.
-    const ORBIT = [0, 0, 0, 2, 3, 3, 4, 5, 6, 6, 8, 8, 10];
-    const GOLD = [0, 0, 0, 0, 0, 0, 0, 0, 0, 15, 35, 60, 100];
+    const ORBIT = [0, 0, 0, 2, 3, 3, 4, 5, 6, 6, 8, 8, 9, 9, 10];
+    const GOLD = [0, 0, 0, 0, 0, 0, 0, 0, 0, 15, 35, 60, 75, 88, 100];
     function applyFx(n) {
       const fx = TIERS[n].fx;
       const st = overlay.style;
@@ -1446,9 +1743,20 @@
       state.total += earned;
       if (playing) state.played += dt;
       // The small shine timer only runs while visible with no panel open.
-      if (playing && !mini && panel.hidden && document.visibilityState === "visible" && (state.nextShine -= dt * shineRate(has(), stage())) <= 0) {
+      if (playing && !mini && board?.phase !== "play" && panel.hidden && document.visibilityState === "visible" && (state.nextShine -= dt * shineRate(has(), stage())) <= 0) {
         state.nextShine = SHINE.MIN + Math.random() * (SHINE.MAX - SHINE.MIN);
         spawnShine();
+      }
+      // Boards: same rules as the small shine's timer, once boards unlock, one at a time.
+      if (playing && !board && panel.hidden && document.visibilityState === "visible" && boardsOpen()) {
+        if (!state.flags.boardsIntro) {
+          state.flags.boardsIntro = true;
+          toast("New: Break the Targets", "Every so often a board comes up next to your stage. Clear it to earn medals.", "tier");
+        }
+        if ((state.nextBoard -= dt * boardRate(has())) <= 0) {
+          state.nextBoard = BOARD.MIN + Math.random() * (BOARD.MAX - BOARD.MIN);
+          offerBoard();
+        }
       }
       if ((sinceSave += dt) > 5) {
         sinceSave = 0;
@@ -1545,6 +1853,10 @@
       stage: Number.isInteger(d.stage) && STAGES[d.stage] ? d.stage : 0,
       lastStage: Number.isInteger(d.lastStage) && STAGES[d.lastStage] ? d.lastStage : -1,
       stageAt: num(d.stageAt) ? d.stageAt : 0,
+      clears: Number.isInteger(d.clears) && d.clears >= 0 ? d.clears : 0,
+      fails: Number.isInteger(d.fails) && d.fails >= 0 ? d.fails : 0,
+      best: num(d.best) ? d.best : 0,
+      nextBoard: num(d.nextBoard) ? d.nextBoard : BOARD.FIRST,
       badgeSeen: Boolean(d.badgeSeen),
       debug: Boolean(d.debug),
     };
@@ -1571,6 +1883,8 @@
       <li>Every few minutes a <strong>small shine</strong> shows up somewhere for ${SHINE.LIFE} seconds. Catch it for a random bonus: ${BUFFS.filter((b) => b.weight).map((b) => b.name).join(", ")}.</li>
       <li><strong>Tech</strong> are upgrades you unlock as you go: one-time upgrades give you permanent buffs.</li>
       <li>Once you reach tier 2, you unlock <strong>stage counterpicks</strong>. Each one bends the rules, with pros and cons for each. You can switch every ${STAGE_COOLDOWN / 60} minutes. Dave's stupid rule applies.</li>
+      <li>At ${short(BOARD.UNLOCK)} FPS, <strong>Break the Targets</strong> boards start coming up. Break every target before time runs out to win frames and earn <strong>medals</strong>, which multiply your production. Better medals mean less time on the clock, more targets, and eventually decoys you mustn't break.</li>
+      <li>At ${short(SMASH_BALL.UNLOCK)} FPS, some small shines turn into a <strong>Smash Ball</strong>. It won't sit still and takes ${SMASH_BALL.HITS} hits to break, but breaking it gives ${SMASH.text.replace("You broke the Smash Ball. ", "")}</li>
       <li>Come back after a day away and you get <strong>Welcome back</strong>: 2× production for 10 minutes.</li>
     </ul>
     <h3>Save</h3>

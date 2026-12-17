@@ -7,7 +7,11 @@
     <title>Clicker claim check · Brawlback</title>
     <link rel="icon" type="image/svg+xml" href="../assets/favicon.svg" />
     <link rel="stylesheet" href="../styles.css" />
-    <script src="../assets/clicker/clicker-data.js"></script>
+    <!-- Same version as index.html, so a cached old copy isn't used -->
+    <!-- The previous update's data (tools/snapshot-clicker-prev.sh), to spot runs that span an update -->
+    <script src="../assets/clicker/clicker-data-prev.js?v=32"></script>
+    <script>window.BRAWLBACK_CLICKER_PREV = window.BRAWLBACK_CLICKER;</script>
+    <script src="../assets/clicker/clicker-data.js?v=32"></script>
     <style>
       .check textarea { width: 100%; min-height: 8rem; padding: var(--space-xs); border: var(--rule-hair) solid var(--color-rule-2); border-radius: var(--radius-input); background: var(--color-paper); color: var(--color-ink); font: var(--text-xs)/1.4 var(--font-mono); }
       .check button { justify-self: start; padding: var(--space-2xs) var(--space-md); border: 0; border-radius: var(--radius-input); background: var(--color-accent); color: var(--color-accent-ink); font: inherit; font-weight: 600; cursor: pointer; }
@@ -20,6 +24,7 @@
       .verdict.outdated { --v: oklch(75% 0.11 240); }
       .verdict strong { color: var(--v); font-size: var(--text-lg); }
       .verdict p, .verdict ul { margin: var(--space-3xs) 0 0; }
+      .span-note { margin-top: var(--space-xs); padding-top: var(--space-2xs); border-top: var(--rule-hair) solid var(--color-rule-2); }
       .levels { display: grid; gap: var(--space-3xs); margin: 0; padding-left: 1.2em; }
     </style>
   </head>
@@ -37,19 +42,23 @@
         <div class="note">
           <p>How it works: every purchase and every bonus in the save is replayed in order.</p>
           <ul class="levels">
-            <li><strong>Impossible</strong> (red): a purchase cost more than everything they could have made by then. That's their upgrades and tech running the whole time on the stages they picked, plus every bonus at its largest, plus hand clicks at the game's cap of 10 per second, each worth as much as a click could be at that point. Also tech bought before it unlocks or twice, stage switches that break the rules (too soon, before stages unlock, or straight back to the last stage), small shines caught closer together than the game spawns them, a free-frames bonus bigger than the game gives, bad dates, or a badge they hadn't reached yet.</li>
+            <li><strong>Impossible</strong> (red): a purchase cost more than everything they could have made by then. That's their upgrades and tech running the whole time on the stages they picked, with the medals their target clears gave, plus every bonus at its largest, plus hand clicks at the game's cap of 10 per second, each worth as much as a click could be at that point. Also tech bought before it unlocks or twice, stage switches that break the rules (too soon, before stages unlock, or straight back to the last stage), small shines caught or target boards played closer together than the game spawns them, boards or Smash Balls before they unlock, a free-frames bonus or board prize bigger than the game gives, bad dates, or a badge they hadn't reached yet.</li>
             <li>Otherwise it works out the <em>least</em> time the game had to be open to afford every purchase, and adds warning points for things real players rarely do: having the game open most of every day, clicking very fast by hand for the whole run, and never taking a break of 4 hours or more.</li>
             <li><strong>Looks legit</strong> (green): no points. <strong>Plausible but unlikely</strong> (yellow): 1 or 2. <strong>Very unlikely</strong> (orange): 3 or more.</li>
           </ul>
-          <p>Reaching the badge takes about <span id="badge-hours"></span> hours with the game open when idling and ignoring the small shines: about 24 days nonstop, a few months for most players. Clicking, catching shines and picking stages well brings it down to roughly 260 to 390 hours. Even green means possible, not proven, so use judgment.</p>
+          <p>Update check: it also compares the save against the previous update's data. Things only the old page could buy (retired since) and things only the new page has (added since) show when the player was on each, so it can tell you if a run started on the previous update and finished on this one.</p>
+          <p>Reaching the badge takes about <span id="badge-hours"></span> hours with the game open when idling and ignoring the small shines and target boards: about 7 or 8 days nonstop, a few months for most players. Clicking, catching shines, clearing target boards and picking stages well brings it down to roughly 100 to 140 hours. Even green means possible, not proven, so use judgment.</p>
         </div>
       </main>
     </div>
     <script>
-      const { UPGRADES, TECH, TECH_BASE, STAGES, STAGE_BASE, STAGE_COOLDOWN, STAGE_UNLOCK, BUFFS, SHINE, BADGE_CPS, BADGE_OPEN_HOURS, MAX_CLICKS_PER_SEC, cost, rateOf, clickShare, shineRate, buffTime, unlocked } =
+      const { UPGRADES, TECH, TECH_BASE, STAGES, STAGE_BASE, STAGE_COOLDOWN, STAGE_UNLOCK, BUFFS, SHINE, BADGE_CPS, OLD_BADGES, BADGE_OPEN_HOURS, MAX_CLICKS_PER_SEC, BOARD, BOARD_BASE, medalMult, boardRate, cost, rateOf: rateNow, clickShare, shineRate, buffTime, unlocked } =
         window.BRAWLBACK_CLICKER;
       const out = document.getElementById("out");
       document.getElementById("badge-hours").textContent = BADGE_OPEN_HOURS;
+      // Upgrades only ever lost output, so the most each ever made is an upper bound for any page,
+      // old or new: used for everything that rules a code impossible. Reaching the badge uses today's.
+      const rateOf = (owned, has) => rateNow(owned, has, true);
       const fmt = (n) => Math.floor(n).toLocaleString("en-US");
       const hours = (ms) => (ms < 3600000 ? `${Math.round(ms / 60000)} min` : `${(ms / 3600000).toFixed(1)} h`);
 
@@ -113,7 +122,7 @@
         {
           let current = 0, previous = -1, lastSwitch = -Infinity, n = 0;
           for (let k = 0; k < events.length; k += 3) {
-            if (!(events[k] >= STAGE_BASE)) continue;
+            if (!(events[k] >= STAGE_BASE && events[k] < BOARD_BASE)) continue;
             const id = events[k] - STAGE_BASE, t = events[k + 1] * 100;
             const label = `Stage switch #${++n}`;
             if (!STAGES[id] || !(t >= 0)) { impossible.push(`${label} is malformed.`); break; }
@@ -137,7 +146,15 @@
           });
           return most;
         };
-        // Production between two times at a fixed base rate.
+        // Board clears, in order. The medal at any time comes from how many came before.
+        const winTimes = [];
+        const winsAt = (t) => {
+          let n = 0;
+          while (n < winTimes.length && winTimes[n] <= t) n++;
+          return n;
+        };
+        // Production between two times at a fixed base rate. Medals only go up, so
+        // the one at the end is an upper bound for the whole stretch.
         const producedBetween = (from, to, rate) => {
           let total = 0;
           stageLine.forEach(([at, id], j) => {
@@ -145,17 +162,42 @@
             const overlap = Math.min(to, until) - Math.max(from, at);
             if (overlap > 0) total += (rate * STAGES[id].prod * overlap) / 1000;
           });
-          return total;
+          return total * medalMult(winsAt(to));
         };
 
         // Bonuses: the largest payout each could have given, accounting for tech and stages.
         const bonuses = []; // [ms, max frames]
         let caught = 0, lastShine = null, lastWelcome = null, welcomes = 0;
+        let sets = 0, lastSet = null;
+        // Longest an offer plus a board can take: the timer restarts when the board is offered, and
+        // the result is logged when it ends.
+        const SET_MAX_SECS = BOARD.ACCEPT + 1.2 + BOARD.TIME + 2;
         for (let k = 0; k < events.length; k += 3) {
+          if (events[k] >= BOARD_BASE) {
+            const won = events[k] - BOARD_BASE, t = events[k + 1] * 100, amount = events[k + 2];
+            const label = `Target board #${sets + 1}`;
+            if (!(won === 0 || won === 1) || !(t >= 0) || !(amount >= 0) || (!won && amount > 0)) { impossible.push(`${label} is malformed.`); break; }
+            const base = rateAt(t + 200);
+            if (base < BOARD.UNLOCK) impossible.push(`${label} (at ${hours(t)}) came before boards unlock at ${fmt(BOARD.UNLOCK)} FPS.`);
+            if (lastSet !== null) {
+              const gap = (BOARD.MIN / boardRate(hasAt(t + 200)) - SET_MAX_SECS) * 1000;
+              if (t - lastSet < gap - 1000) impossible.push(`${label} (at ${hours(t)}) came ${Math.round((t - lastSet) / 1000)} s after the last one. Boards come up at least ${Math.round(gap / 1000)} s apart.`);
+            }
+            if (won) {
+              const most = base * BOARD.PRIZE_SECS + 25;
+              if (amount > most * 1.001 + 1) impossible.push(`${label} (cleared at ${hours(t)}) paid ${fmt(amount)} frames, but could pay at most ${fmt(most)}.`);
+              bonuses.push([t, amount]);
+              winTimes.push(t);
+            }
+            lastSet = t;
+            sets++;
+            continue;
+          }
           if (events[k] >= STAGE_BASE) continue;
           const b = BUFFS[events[k]], t = events[k + 1] * 100, amount = events[k + 2];
           const label = `Bonus #${k / 3 + 1}`;
           if (!b || !(t >= 0) || !(amount >= 0)) { impossible.push(`${label} is malformed.`); break; }
+          if (b.unlock && rateAt(t + 200) < b.unlock) impossible.push(`${label} (${b.name} at ${hours(t)}) came before it unlocks at ${fmt(b.unlock)} FPS.`);
           if (b.every) {
             // Welcome back: at most once per `every` seconds.
             if (lastWelcome !== null && t - lastWelcome < b.every * 1000 - 1000) impossible.push(`${label} (${b.name} at ${hours(t)}) came only ${hours(t - lastWelcome)} after the last one.`);
@@ -179,18 +221,17 @@
             most = rateAt(t + 200) * b.secs + 25;
             if (amount > most * 1.001 + 1) impossible.push(`${label} (${b.name} at ${hours(t)}) gave ${fmt(amount)} frames, but could give at most ${fmt(most)}.`);
             most = amount;
-          } else if (b.prod) most = b.prod * end * secs * maxIn(t, endT, "prod");
+          } else if (b.prod) most = b.prod * end * secs * maxIn(t, endT, "prod") * medalMult(winsAt(endT));
           else if (b.click) most = b.click * MAX_CLICKS_PER_SEC * secs * (1 + clickShare(hasAt(endT)) * end) * maxIn(t, endT, "click");
           bonuses.push([t, most]);
         }
 
         const owned = UPGRADES.map(() => 0);
         const has = TECH.map(() => false);
-        let rate = 0, produced = 0, spent = 0, lastT = 0, reachedAt = null, unaffordable = 0;
-        // The badge was 26M FPS before the late-game update. A page left open from before then can
-        // still award it there, so such codes get their own verdict instead of "impossible".
-        const OLD_BADGE_CPS = 26000000;
-        let reachedOldAt = null;
+        let rate = 0, now = 0, produced = 0, spent = 0, lastT = 0, reachedAt = null, unaffordable = 0;
+        // The badge used to be lower (OLD_BADGES). A page left open from before a change can still
+        // award it there, so such codes get their own verdict instead of "impossible".
+        const reachedOldAt = OLD_BADGES.map(() => null);
         let bonusTotal = 0, bonusBank = 0, nextBonus = 0;
         let minOpen = 0; // minimum open time (ms)
         let clicksLeft = d.c || 0;
@@ -223,7 +264,7 @@
           const fromBonus = Math.min(bonusBank, price);
           bonusBank -= fromBonus;
           const need = price - fromBonus;
-          const prodRate = rate * maxIn(lastT, t, "prod");
+          const prodRate = rate * maxIn(lastT, t, "prod") * medalMult(winsAt(t));
           const clickingRate = prodRate + MAX_CLICKS_PER_SEC * clickMax;
           let secs = need / clickingRate;
           if (secs * MAX_CLICKS_PER_SEC > clicksLeft) {
@@ -240,20 +281,25 @@
           if (tech) has[tech.id] = true;
           else owned[i]++;
           rate = rateOf(owned, has);
+          now = rateNow(owned, has);
           lastT = t;
           times.push(t);
-          if (reachedAt === null && rate >= BADGE_CPS) reachedAt = t;
-          if (reachedOldAt === null && rate >= OLD_BADGE_CPS) reachedOldAt = t;
+          if (reachedAt === null && now >= BADGE_CPS) reachedAt = t;
+          OLD_BADGES.forEach((at, j) => reachedOldAt[j] === null && rate >= at && (reachedOldAt[j] = t));
         }
         if (unaffordable > 5) impossible.push(`…and ${fmt(unaffordable - 5)} more purchases they couldn't have afforded.`);
-        const outdated = reachedAt === null && reachedOldAt !== null && elapsed + 60000 >= reachedOldAt;
-        if (outdated) warnings.push([0, `Reached the old badge (${fmt(OLD_BADGE_CPS)} FPS) on a page from before the update, with ${fmt(rate)} FPS. The badge is now ${fmt(BADGE_CPS)} FPS.`]);
-        else if (reachedAt === null) impossible.push(`Their purchases only add up to ${fmt(rate)} FPS, not ${fmt(BADGE_CPS)}.`);
+        const oldBadge = OLD_BADGES.findLast((at, j) => reachedOldAt[j] !== null && elapsed + 60000 >= reachedOldAt[j]);
+        const outdated = reachedAt === null && oldBadge !== undefined;
+        if (outdated) warnings.push([0, `Reached the old badge (${fmt(oldBadge)} FPS) on a page from before the update, with ${fmt(rate)} FPS. The badge is now ${fmt(BADGE_CPS)} FPS.`]);
+        else if (reachedAt === null) impossible.push(`Their purchases only add up to ${fmt(now)} FPS, not ${fmt(BADGE_CPS)}.`);
         else if (elapsed + 60000 < reachedAt) impossible.push("Claims the badge before buying enough upgrades to reach it.");
 
         // Each catch needs open time.
         const fastestEver = shineRate(TECH.map(() => true), { shineRate: Math.max(...STAGES.map((st) => st.shineRate)) });
         if (caught) minOpen = Math.max(minOpen, (SHINE.FIRST + ((caught - 1) * SHINE.MIN) / fastestEver) * 1000);
+        // Each board needs open time too.
+        const fastestBoard = boardRate(TECH.map(() => true));
+        if (sets) minOpen = Math.max(minOpen, (BOARD.FIRST / fastestBoard + ((sets - 1) * BOARD.MIN) / fastestBoard) * 1000);
 
         // Share of the run the game must have been open.
         const openShare = elapsed > 0 ? Math.min(minOpen / elapsed, 1) : 1;
@@ -286,7 +332,61 @@
 
         const points = warnings.reduce((sum, [p]) => sum + p, 0);
         const level = impossible.length ? "impossible" : outdated ? "outdated" : points >= 3 ? "very-unlikely" : points >= 1 ? "unlikely" : "legit";
-        return { level, impossible, warnings, elapsed, minOpen, openShare, purchases: log.length / 2, rate, caught, welcomes, switches, tech: has.filter(Boolean).length };
+        return { level, impossible, warnings, elapsed, minOpen, openShare, purchases: log.length / 2, rate: now, caught, welcomes, switches, sets, wins: winTimes.length, tech: has.filter(Boolean).length };
+      }
+
+      // Did the run start on the previous update and end on this one? Only what the save logs can
+      // tell: things the old page had and this one retired, and things this one added.
+      const PREV = window.BRAWLBACK_CLICKER_PREV;
+      function updateSpan(d) {
+        if (!PREV || PREV === window.BRAWLBACK_CLICKER) return { text: "No previous update's data loaded, so it can't tell which update the run was on." };
+        const C = window.BRAWLBACK_CLICKER;
+        let oldLast = null, newFirst = null; // [ms, what]
+        const sawOld = (t, what) => { if (!oldLast || t >= oldLast[0]) oldLast = [t, what]; };
+        const sawNew = (t, what) => { if (!newFirst || t < newFirst[0]) newFirst = [t, what]; };
+        const log = Array.isArray(d.l) ? d.l : [];
+        for (let k = 0; k < log.length; k += 2) {
+          const i = log[k], t = log[k + 1] * 100;
+          if (!(t >= 0)) continue;
+          if (i >= C.TECH_BASE) {
+            const id = i - C.TECH_BASE, now = C.TECH[id], then = PREV.TECH[id];
+            if (!now) continue;
+            if (!then) sawNew(t, `the tech ${now.name}`);
+            else if (now.retired && !then.retired) sawOld(t, `the tech ${then.name}`);
+          } else {
+            const now = C.UPGRADES[i], then = PREV.UPGRADES[i];
+            if (!now) continue;
+            if (!then) sawNew(t, now.name);
+            else if (now.retired && !then.retired) sawOld(t, then.name);
+          }
+        }
+        const events = Array.isArray(d.e) ? d.e : [];
+        for (let k = 0; k < events.length; k += 3) {
+          const e = events[k], t = events[k + 1] * 100;
+          if (!(t >= 0)) continue;
+          let what = null, known;
+          if (C.BOARD_BASE !== undefined && e >= C.BOARD_BASE) {
+            what = "a target board";
+            known = PREV.BOARD_BASE !== undefined && e >= PREV.BOARD_BASE;
+          } else if (e >= C.STAGE_BASE) {
+            what = C.STAGES[e - C.STAGE_BASE] && `the stage ${C.STAGES[e - C.STAGE_BASE].name}`;
+            known = e >= PREV.STAGE_BASE && !!PREV.STAGES[e - PREV.STAGE_BASE];
+          } else {
+            what = C.BUFFS[e] && `the bonus ${C.BUFFS[e].name}`;
+            known = !!PREV.BUFFS[e];
+          }
+          if (what && !known) sawNew(t, what);
+        }
+        const at = ([t, what]) => `${what} at ${hours(t)}`;
+        if (oldLast && newFirst && oldLast[0] <= newFirst[0] + 1000)
+          return { spans: true, text: `Started on the previous update and finished on this one. The last thing only the old page had was ${at(oldLast)}, the first thing only this update has was ${at(newFirst)}, so they reloaded in between (from ${new Date(d.s + oldLast[0]).toLocaleString()} to ${new Date(d.s + newFirst[0]).toLocaleString()}).` };
+        if (oldLast && newFirst)
+          return { spans: true, odd: true, text: `On both updates, but out of order: ${at(newFirst)} is only in this update, yet ${at(oldLast)} came after it and only the old page had that. Two tabs open on different updates can do this; otherwise the save was edited.` };
+        if (newFirst)
+          return { text: `Was on this update by ${at(newFirst)} (${new Date(d.s + newFirst[0]).toLocaleString()}). Nothing logged before that tells the updates apart, so if the run started before this update went live, it may have started on the previous one.` };
+        if (oldLast)
+          return { text: `Was still on the previous update at ${at(oldLast)} (${new Date(d.s + oldLast[0]).toLocaleString()}), and nothing shows it ever reached this one.` };
+        return { text: "Nothing in the save tells the previous update and this one apart: it could have been on either, or both." };
       }
 
       const VERDICTS = {
@@ -307,12 +407,16 @@
         add("p", `Launcher username: ${d.n || "(none)"}`);
         add("p", `Started ${new Date(d.s).toLocaleString()} · reached the badge ${d.m ? new Date(d.m).toLocaleString() : "never"} · took ${(r.elapsed / 86400000).toFixed(1)} days`);
         add("p", `Game open at least ${hours(r.minOpen)} (${Math.round(r.openShare * 100)}% of the run) · ${fmt(r.purchases)} purchases · ${fmt(d.c)} hand clicks · ${fmt(r.rate)} FPS at the end`);
-        add("p", `${fmt(r.caught)} small shines caught · ${fmt(r.welcomes)} welcome back bonuses · ${fmt(r.tech)} tech · ${fmt(r.switches)} stage switches`);
+        add("p", `${fmt(r.caught)} small shines caught · ${fmt(r.welcomes)} welcome back bonuses · ${fmt(r.tech)} tech · ${fmt(r.switches)} stage switches · ${fmt(r.wins)} of ${fmt(r.sets)} target boards cleared`);
         const items = r.impossible.length ? r.impossible : r.warnings.map(([p, text]) => (p ? `${text} (+${p})` : text));
         if (items.length) {
           const ul = out.appendChild(document.createElement("ul"));
           items.forEach((text) => add("li", text, ul));
         }
+        const span = updateSpan(d);
+        const note = add("p", "");
+        note.className = "span-note";
+        note.append(Object.assign(document.createElement("b"), { textContent: span.spans ? (span.odd ? "Update check (odd): " : "Spans the update: ") : "Update check: " }), span.text);
       }
 
       async function run() {

@@ -158,8 +158,9 @@
           el.async = false;
           return add(el);
         };
-        // Bump when anything in assets/clicker changes, so browsers skip their cached copy.
-        const V = "?v=5";
+        // Bump when anything in assets/clicker changes, so browsers skip their cached copy. Keep
+        // tools/clicker-check.html's clicker-data.js version the same.
+        const V = "?v=32";
         const load = () => (loading ||= (() => {
           const css = document.createElement("link");
           css.rel = "stylesheet";
