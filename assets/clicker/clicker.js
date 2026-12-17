@@ -1572,11 +1572,6 @@
         jumpToTier((tierFor(cps()) + 1) % TIERS.length);
       }
     }
-    // Testing: Shift + O spawns a small shine. Marks the save as a test save.
-    if (event.shiftKey && event.key.toUpperCase() === "O") {
-      state.nextShine = 0;
-      state.debug = true;
-    }
     if (event.shiftKey && event.code === "BracketLeft" && askReset) {
       event.preventDefault();
       askReset();
