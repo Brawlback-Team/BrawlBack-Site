@@ -22,6 +22,7 @@
     <link rel="icon" type="image/svg+xml" href="../assets/favicon.svg" />
     <link rel="preload" href="../assets/fonts/bricolage-grotesque-latin.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="preload" href="../assets/fonts/geist-latin.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="../assets/fonts/geist-mono-latin.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="stylesheet" href="../styles.css" />
     {% include theme.html %}
     <script src="../assets/site.js" defer></script>
@@ -57,6 +58,60 @@
       <main class="doc statement">
         <header class="doc-intro">
           <h1 class="statement-title">Forward.</h1>
+          <script>
+            // Title entrance: the letters close in from wider spacing. Each letter is its own
+            // box so the spacing can animate on the compositor instead of re-laying out the
+            // title every frame (styles.css, "Forward entrance").
+            (() => {
+              const title = document.querySelector(".statement-title");
+              if (!title?.animate || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+              const text = title.textContent;
+              const chars = [...text];
+              // Screen readers get the word from the label, not letter by letter.
+              title.setAttribute("aria-label", text);
+              const row = Object.assign(document.createElement("span"), { className: "statement-title-letters" });
+              row.setAttribute("aria-hidden", "true");
+              const letters = chars.map((char) => row.appendChild(Object.assign(document.createElement("span"), { textContent: char })));
+              title.replaceChildren(row);
+
+              // Matches the old letter-spacing animation: letter i starts 0.08em × i further right.
+              const SPREAD = 0.08;
+              const timing = { duration: 1600, delay: 200, easing: "cubic-bezier(0.16, 1, 0.3, 1)", fill: "backwards" };
+              const anims = letters.map((letter) => letter.animate([{ translate: "0 0" }, { translate: "0 0" }], timing));
+
+              // Where the font puts each letter in the plain word, against where its box lands,
+              // measured on hidden unanimated copies (to the subpixel).
+              const hidden = "position:absolute;visibility:hidden;animation:none;left:0;top:0";
+              function place() {
+                const plain = Object.assign(title.cloneNode(false), { textContent: text });
+                const boxed = title.cloneNode(true);
+                plain.style.cssText = boxed.style.cssText = hidden;
+                for (const letter of boxed.querySelectorAll(".statement-title-letters > span")) letter.style.translate = "none";
+                title.after(plain, boxed);
+                const node = plain.firstChild;
+                const range = document.createRange();
+                const plainLeft = plain.getBoundingClientRect().left;
+                const boxedLeft = boxed.getBoundingClientRect().left;
+                const boxes = boxed.querySelectorAll(".statement-title-letters > span");
+                const size = parseFloat(getComputedStyle(plain).fontSize);
+                letters.forEach((letter, i) => {
+                  range.setStart(node, chars.slice(0, i).join("").length);
+                  range.setEnd(node, chars.slice(0, i + 1).join("").length);
+                  const fix = (range.getBoundingClientRect().left - plainLeft - (boxes[i].getBoundingClientRect().left - boxedLeft)) / size;
+                  letter.style.setProperty("--fix", fix.toFixed(5));
+                  anims[i].effect.setKeyframes([{ translate: `${(fix + SPREAD * i).toFixed(5)}em 0` }, { translate: `${fix.toFixed(5)}em 0` }]);
+                });
+                plain.remove();
+                boxed.remove();
+              }
+              place();
+              // Again once the real font is in, since kerning depends on it.
+              document.fonts?.ready.then(place);
+              // Start with the title's own animation (blur, rise and fade), in the same frame.
+              const own = title.getAnimations().find((a) => a.animationName === "statement-title-in");
+              own?.ready.then(() => anims.forEach((a) => (a.startTime = own.startTime)));
+            })();
+          </script>
         </header>
 
       <section id="intro" class="statement-intro">

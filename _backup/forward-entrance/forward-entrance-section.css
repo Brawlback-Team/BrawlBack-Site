@@ -1,0 +1,46 @@
+/* Forward entrance */
+@keyframes statement-title-in {
+  from {
+    opacity: 0;
+    transform: translateY(56px) scale(0.94);
+    filter: blur(18px);
+    letter-spacing: 0.04em;
+  }
+}
+
+@keyframes statement-rise {
+  from {
+    opacity: 0;
+    transform: translateY(40px);
+    filter: blur(6px);
+  }
+}
+
+.statement-page::before,
+.statement-page::after {
+  animation-duration: 2.4s;
+}
+
+.doc.statement .doc-intro {
+  animation: none;
+}
+
+.doc.statement h1.statement-title {
+  animation: statement-title-in 1.6s var(--ease-out) 200ms backwards;
+}
+
+.doc.statement > :not(.doc-intro) {
+  animation: statement-rise 1.3s var(--ease-out) 900ms backwards;
+}
+
+.doc.statement > .statement-intro {
+  animation-delay: 700ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .doc.statement h1.statement-title,
+  .doc.statement > :not(.doc-intro) {
+    animation: none !important;
+  }
+}
+

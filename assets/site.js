@@ -1,5 +1,6 @@
 // Site-wide extras: theme toggle (Shift + B), "gg" confetti, footer tips,
-// navbar logo burst, boot-in entrance and "On this page" links.
+// navbar logo burst and "On this page" links. The boot-in stagger and phone menu run inline
+// from _includes/footer.html, so they're set before the first paint.
 (() => {
   const THEME_KEY = "brawlback-theme";
   const THEME_COLORS = { default: "#030908", blurple: "#050611" };
@@ -297,17 +298,6 @@
     requestAnimationFrame(frame);
   }
 
-  // Boot-in entrance: staggers .boot-line, .boot-section and .boot-card on body.boot-in pages.
-  // Only the first screenful is staggered.
-  function bootIn() {
-    if (!document.body.classList.contains("boot-in")) return;
-    let at = 220;
-    for (const el of document.querySelectorAll(".boot-line, .boot-section, .boot-card")) {
-      el.style.setProperty("--boot", Math.min(at, 900));
-      at += el.classList.contains("boot-card") ? 55 : 90;
-    }
-  }
-
   // "On this page" links: smooth scroll to the section and mark the current one.
   function docNavGlide() {
     const links = [...document.querySelectorAll('.doc-layout-sidebar .doc-nav a[href^="#"]')];
@@ -370,8 +360,19 @@
     }
   }
 
+  // Homepage: pause the hero's breathing glow while the logo is out of view (styles.css).
+  // The hero-intro page (data-fx="full") keeps it running.
+  function heroGlowPause() {
+    const landing = document.querySelector(".landing");
+    const logo = landing?.querySelector(".brand-full-logo");
+    if (!logo || root.dataset.fx === "full" || !("IntersectionObserver" in window)) return;
+    new IntersectionObserver(([entry]) => landing.classList.toggle("is-offscreen", !entry.isIntersecting), {
+      rootMargin: "100px",
+    }).observe(logo);
+  }
+
   function ready() {
-    bootIn();
+    heroGlowPause();
     docNavGlide();
     syncThemeColor();
     startTips();

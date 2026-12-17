@@ -251,6 +251,8 @@
     document.body.classList.add("clicker-open");
     overlay = document.createElement("div");
     overlay.className = "clicker";
+    // Low power: 4 or fewer cores or under 4 GB of memory drops the heaviest effects (clicker.css).
+    if ((navigator.hardwareConcurrency || 8) <= 4 || (navigator.deviceMemory || 8) < 4) overlay.classList.add("is-lite");
     overlay.innerHTML = `
       <div class="clicker-lattice" aria-hidden="true"><canvas class="clicker-lattice-glow"></canvas></div>
       <canvas class="clicker-rain" aria-hidden="true"></canvas>
@@ -276,17 +278,21 @@
             </div>
           </div>
         </div>
-        <p class="clicker-count"><span></span> <span class="clicker-unit">frames</span></p>
-        <p class="clicker-cps"></p>
-        <ul class="clicker-buffs" aria-label="Active buffs"></ul>
-        <button type="button" class="clicker-stage" data-tool="stages" hidden><span class="clicker-stage-label">Stage</span> <strong></strong></button>
-        <button class="clicker-shine" type="button" aria-label="Click the shine"><span class="clicker-rays" aria-hidden="true"><canvas></canvas></span><span class="clicker-glow" aria-hidden="true"></span><span class="clicker-orbit" aria-hidden="true"></span>${hexSvg()}</button>
-        <p class="clicker-tier" aria-live="polite"></p>
-        <div class="clicker-progress">
-          <div class="clicker-meter"><span></span></div>
-          <p class="clicker-next"></p>
+        <div class="clicker-info">
+          <p class="clicker-count"><span></span> <span class="clicker-unit">frames</span></p>
+          <p class="clicker-cps"></p>
+          <ul class="clicker-buffs" aria-label="Active buffs"></ul>
+          <button type="button" class="clicker-stage" data-tool="stages" hidden><span class="clicker-stage-label">Stage</span> <strong></strong></button>
         </div>
-        <div class="clicker-claimanchor"><button type="button" class="clicker-claim-button" data-tool="badge" hidden>Claim your badge</button></div>
+        <button class="clicker-shine" type="button" aria-label="Click the shine"><span class="clicker-rays" aria-hidden="true"><canvas></canvas></span><span class="clicker-glow" aria-hidden="true"></span><span class="clicker-orbit" aria-hidden="true"></span>${hexSvg()}</button>
+        <div class="clicker-after">
+          <p class="clicker-tier" aria-live="polite"></p>
+          <div class="clicker-progress">
+            <div class="clicker-meter"><span></span></div>
+            <p class="clicker-next"></p>
+          </div>
+          <div class="clicker-claimanchor"><button type="button" class="clicker-claim-button" data-tool="badge" hidden>Claim your badge</button></div>
+        </div>
       </div>
       <section class="clicker-store" aria-label="Shop">
         <header class="clicker-store-head">
@@ -510,14 +516,25 @@
     const techCards = new Map();
     let tipFor = null;
     let techDrawn = false;
+    // Touch has no hover, so there the first tap on a tile shows its tip and a second tap buys it.
+    let touchAt = -Infinity;
+    const touchedLately = () => performance.now() - touchAt < 1000;
+    let tipByTouch = false;
     for (const t of TECH) {
       const li = document.createElement("li");
       li.innerHTML = `<button type="button" class="clicker-techtile" data-state="locked"><span></span></button>`;
       const button = li.querySelector("button");
       button.querySelector("span").textContent = TECH_CODES[t.id] || "?";
-      button.addEventListener("click", () => buyTech(t));
-      for (const type of ["pointerenter", "focus"]) button.addEventListener(type, () => showTip(t));
-      for (const type of ["pointerleave", "blur"]) button.addEventListener(type, hideTip);
+      button.addEventListener("pointerdown", (event) => event.pointerType === "touch" && (touchAt = performance.now()));
+      button.addEventListener("click", () => {
+        if (touchedLately() && tipFor !== t.id) return showTip(t);
+        buyTech(t);
+      });
+      // Touch focuses the tile too (on Android), which would make the first tap buy it.
+      button.addEventListener("pointerenter", (event) => event.pointerType !== "touch" && showTip(t));
+      button.addEventListener("focus", () => !touchedLately() && showTip(t));
+      button.addEventListener("pointerleave", (event) => event.pointerType !== "touch" && hideTip());
+      button.addEventListener("blur", hideTip);
       $(t.building !== undefined ? ".clicker-tech-buildings" : ".clicker-tech-general").append(li);
       techCards.set(t.id, { t, button, state: "locked" });
     }
@@ -528,28 +545,39 @@
     // tileState, not state: that name is the save, which "to go" reads.
     function techStatus(t, tileState) {
       if (tileState === "owned") return "Owned";
-      if (tileState === "ready") return `${short(t.cost)} frames · click to buy`;
+      if (tileState === "ready") return `${short(t.cost)} frames · ${tipByTouch ? "tap again" : "click"} to buy`;
       if (tileState === "short") return `${short(t.cost)} frames · ${short(Math.max(t.cost - state.cheese, 0))} to go`;
       return `${short(t.cost)} frames · ${unlockText(t)}`;
     }
     // Shared tooltip, positioned outside the board's clipping.
     function showTip(t) {
+      if (tipFor !== null) techCards.get(tipFor).button.classList.remove("is-tipped");
       tipFor = t.id;
+      tipByTouch = touchedLately();
       const { button, state } = techCards.get(t.id);
       tip.replaceChildren();
       const add = (tag, text, cls) => tip.appendChild(Object.assign(document.createElement(tag), { textContent: text, className: cls || "" }));
       add("strong", t.name);
       add("span", techStatus(t, state), `clicker-tip-status is-${state}`);
       add("span", techDesc(t));
+      button.classList.add("is-tipped");
       const at = button.getBoundingClientRect();
-      tip.style.left = `${at.left + at.width / 2 - box.left}px`;
+      // Centered under the tile, but kept on screen (the tip is shifted left by half its width).
+      const half = tip.offsetWidth / 2;
+      const center = at.left + at.width / 2 - box.left;
+      tip.style.left = `${Math.max(half + 8, Math.min(center, box.width - half - 8))}px`;
       tip.style.top = `${at.bottom + 8 - box.top}px`;
       tip.classList.add("is-shown");
     }
     function hideTip() {
+      if (tipFor !== null) techCards.get(tipFor).button.classList.remove("is-tipped");
       tipFor = null;
       tip.classList.remove("is-shown");
     }
+    // A tap anywhere else closes a tip opened by touch.
+    overlay.addEventListener("pointerdown", (event) => {
+      if (tipFor !== null && !event.target.closest(".clicker-techtile")) hideTip();
+    });
 
     function renderTech() {
       const all = counts();
@@ -819,6 +847,11 @@
       if (focus) panel.querySelector(".clicker-panel-body button:not(:disabled), textarea, .clicker-panel-close")?.focus({ preventScroll: true });
     };
     $(".clicker-panel-close").addEventListener("click", () => (panel.hidden = true));
+    // The game's looping effects pause behind an open panel (clicker.css, "Paused").
+    new MutationObserver(() => overlay?.classList.toggle("is-paused", !panel.hidden)).observe(panel, {
+      attributes: true,
+      attributeFilter: ["hidden"],
+    });
     panel.addEventListener("click", (event) => event.target === panel && (panel.hidden = true));
 
     const copyButtons = (getCode, filename, done) => {
@@ -1404,7 +1437,7 @@
       last = now;
       const playing = !overlay.classList.contains("needs-name");
       const fx = TIERS[tier]?.fx;
-      if (!reduceMotion && !document.hidden && fx?.rings && (ringDue += dt) >= fx.rings) {
+      if (!reduceMotion && !document.hidden && panel.hidden && fx?.rings && (ringDue += dt) >= fx.rings) {
         ringDue = 0;
         ring();
       }
@@ -1423,7 +1456,7 @@
       }
       // Hidden tab: keep earning, skip drawing.
       if (document.hidden) return;
-      if (!reduceMotion && TIERS[tier]?.rain) {
+      if (!reduceMotion && panel.hidden && TIERS[tier]?.rain) {
         rainDue += TIERS[tier].rain * dt;
         rainDue = Math.min(rainDue, 20);
         for (; rainDue >= 1; rainDue--) dropFrame();

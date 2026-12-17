@@ -379,6 +379,155 @@ a:focus-visible {
   outline-offset: -2px;
 }
 
+/* ---------- Mobile menu (assets/site.js) ---------- */
+
+.nav-toggle {
+  display: none;
+}
+
+@media (max-width: 34.999rem) {
+  /* No script: the links scroll sideways inside the navbar instead of widening the page */
+  .site-nav {
+    min-width: 0;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .site-header.has-menu .site-nav {
+    position: absolute;
+    top: 100%;
+    right: 0;
+    left: 0;
+    flex-direction: column;
+    gap: 0;
+    max-height: calc(100dvh - var(--header-height));
+    padding: var(--space-3xs) max(16px, env(safe-area-inset-right, 0px)) var(--space-xs) max(16px, env(safe-area-inset-left, 0px));
+    overflow-x: visible;
+    overflow-y: auto;
+    border-bottom: var(--rule-hair) solid var(--color-rule);
+    background: var(--color-paper-2);
+    box-shadow: 0 18px 32px -12px rgb(0 0 0 / 0.6);
+    font-size: var(--text-md);
+    opacity: 0;
+    translate: 0 -6px;
+    visibility: hidden;
+    transition:
+      opacity var(--dur-hover) var(--ease-out),
+      translate var(--dur-hover) var(--ease-out),
+      visibility 0s linear var(--dur-hover);
+  }
+
+  .site-header.menu-open .site-nav {
+    opacity: 1;
+    translate: 0 0;
+    visibility: visible;
+    transition:
+      opacity var(--dur-hover) var(--ease-out),
+      translate var(--dur-hover) var(--ease-out),
+      visibility 0s;
+  }
+
+  .site-header.has-menu .site-nav a {
+    min-height: 3rem;
+    padding-left: var(--space-sm);
+    border-bottom: var(--rule-hair) solid var(--color-rule);
+  }
+
+  .site-header.has-menu .site-nav a:last-child {
+    border-bottom: 0;
+  }
+
+  /* Current page: accent bar on the left instead of underneath */
+  .site-header.has-menu .site-nav a[aria-current]::after {
+    top: 25%;
+    right: auto;
+    bottom: 25%;
+    width: var(--rule-fine);
+    height: auto;
+  }
+
+  .site-header.has-menu .site-nav a .new-badge {
+    position: static;
+    margin-left: var(--space-2xs);
+  }
+
+  .site-header.has-menu .nav-toggle {
+    position: relative;
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    margin-right: -10px;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--color-ink);
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .nav-toggle:focus-visible {
+    outline: var(--rule-fine) solid var(--color-focus);
+    outline-offset: -4px;
+  }
+
+  /* Three bars that fold into an X */
+  .nav-toggle span,
+  .nav-toggle span::before,
+  .nav-toggle span::after {
+    display: block;
+    width: 20px;
+    height: 2px;
+    background: currentColor;
+    transition:
+      translate var(--dur-hover) var(--ease-out),
+      rotate var(--dur-hover) var(--ease-out),
+      opacity var(--dur-micro) linear;
+  }
+
+  .nav-toggle span {
+    position: relative;
+  }
+
+  .nav-toggle span::before,
+  .nav-toggle span::after {
+    position: absolute;
+    left: 0;
+    content: "";
+  }
+
+  .nav-toggle span::before {
+    translate: 0 -6px;
+  }
+
+  .nav-toggle span::after {
+    translate: 0 6px;
+  }
+
+  .menu-open .nav-toggle span {
+    background: transparent;
+  }
+
+  .menu-open .nav-toggle span::before {
+    translate: 0 0;
+    rotate: 45deg;
+  }
+
+  .menu-open .nav-toggle span::after {
+    translate: 0 0;
+    rotate: -45deg;
+  }
+}
+
+@media (max-width: 34.999rem) and (prefers-reduced-motion: reduce) {
+  .site-header.has-menu .site-nav,
+  .nav-toggle span,
+  .nav-toggle span::before,
+  .nav-toggle span::after {
+    transition: none;
+  }
+}
+
 /* Navbar logo hover: chevrons pulled into the hexagon, which spins to the center and lands
    at 160ms (site.js times its shockwave to this). Offsets are in SVG units. */
 .brand-link svg {
@@ -536,6 +685,8 @@ a:focus-visible {
   color: var(--color-ink-2);
   font-size: var(--text-md);
   line-height: 1.6;
+  /* Long links and words wrap instead of widening the page */
+  overflow-wrap: break-word;
 }
 
 .doc-intro {
@@ -1011,9 +1162,9 @@ a:focus-visible {
   background-position: center top;
   -webkit-mask-image: radial-gradient(ellipse 50% 50% at 50% 22%, #000 0%, rgb(0 0 0 / 0.45) 35%, transparent 68%);
   mask-image: radial-gradient(ellipse 50% 50% at 50% 22%, #000 0%, rgb(0 0 0 / 0.45) 35%, transparent 68%);
-  animation:
-    lattice-burst 1.4s var(--ease-out) 380ms backwards,
-    flare 500ms var(--ease-out) 1204ms;
+  /* No brightness flare here: the lines are already white, so brightening them changes no
+     pixels, but a filter on this big masked layer costs a lot without GPU rendering. */
+  animation: lattice-burst 1.4s var(--ease-out) 380ms backwards;
 }
 
 .landing::after {
@@ -1026,29 +1177,16 @@ a:focus-visible {
 
 /* Logo intro: hexagon drops and hits at 380ms, chevrons lock in, then the letters light up
    left to right. The K is fully lit at 1204ms. Canvas effects are in assets/hero-intro.js. */
-/* Shake the hero's contents, not the hero, so it never causes scrollbars. */
-@property --shake-x {
-  syntax: "<length>";
-  inherits: true;
-  initial-value: 0px;
-}
-
-@property --shake-y {
-  syntax: "<length>";
-  inherits: true;
-  initial-value: 0px;
-}
-
-.landing {
+/* Shake the hero's contents, not the hero, so it never causes scrollbars. Each piece moves
+   itself with translate (runs on the compositor, no restyling). The highlights keep their
+   own entrance animation, so their heading and list shake instead. */
+.landing > :not(.highlights),
+.highlights > * {
   animation:
     hero-shake 340ms linear 380ms,
     hero-jolt 160ms linear 500ms,
     hero-jolt 160ms linear 590ms,
-    hero-shake-word 300ms linear 1204ms;
-}
-
-.landing > * {
-  translate: var(--shake-x) var(--shake-y);
+    hero-shake-word 300ms linear 1324ms;
 }
 
 .hero-burst {
@@ -1093,7 +1231,7 @@ a:focus-visible {
 .brand-full-logo g > :nth-child(n + 4) {
   animation:
     letter-ignite 460ms linear backwards,
-    word-flash 420ms linear 1204ms,
+    word-flash 482ms linear 1204ms,
     letter-hidden 600ms linear;
 }
 
@@ -1110,7 +1248,7 @@ a:focus-visible {
 .brand-full-logo g > :nth-child(12) {
   animation:
     letter-ignite-k 600ms linear 1060ms backwards,
-    word-flash 420ms linear 1204ms,
+    word-flash 482ms linear 1204ms,
     letter-hidden 600ms linear;
 }
 
@@ -1407,7 +1545,9 @@ a:focus-visible {
   }
 }
 
-/* K sets off the whole word */
+/* K sets off the whole word. The first frame is the hit-stop: it holds white-hot for 120ms,
+   dipping twice at uneven times (43ms, 92ms) so it crackles, then flickers and settles. The
+   shake waits for it (1324ms). */
 @keyframes word-flash {
   0% {
     opacity: 1;
@@ -1415,12 +1555,28 @@ a:focus-visible {
     transform: scale(1.14);
     animation-timing-function: steps(1, jump-end);
   }
-  14% {
+  9% {
+    opacity: 0.78;
+    animation-timing-function: steps(1, jump-end);
+  }
+  12% {
+    opacity: 1;
+    animation-timing-function: steps(1, jump-end);
+  }
+  19% {
+    opacity: 0.86;
+    animation-timing-function: steps(1, jump-end);
+  }
+  21% {
+    opacity: 1;
+    animation-timing-function: steps(1, jump-end);
+  }
+  25% {
     opacity: 0.5;
     transform: scale(1.04);
     animation-timing-function: steps(1, jump-end);
   }
-  22% {
+  32% {
     opacity: 1;
     fill: #fff;
     transform: scale(1.06);
@@ -1445,27 +1601,27 @@ a:focus-visible {
 }
 
 @keyframes hero-shake {
-  0% { --shake-x: 0px; --shake-y: 16px; }
-  10% { --shake-x: -12px; --shake-y: -9px; }
-  20% { --shake-x: 9px; --shake-y: 7px; }
-  32% { --shake-x: -6px; --shake-y: 4px; }
-  46% { --shake-x: 4px; --shake-y: -3px; }
-  64% { --shake-x: -2px; --shake-y: 1px; }
-  100% { --shake-x: 0px; --shake-y: 0px; }
+  0% { translate: 0 16px; }
+  10% { translate: -12px -9px; }
+  20% { translate: 9px 7px; }
+  32% { translate: -6px 4px; }
+  46% { translate: 4px -3px; }
+  64% { translate: -2px 1px; }
+  100% { translate: 0 0; }
 }
 
 @keyframes hero-shake-word {
-  0% { --shake-x: 0px; --shake-y: 3px; }
-  14% { --shake-x: -2px; --shake-y: -2px; }
-  30% { --shake-x: 2px; --shake-y: 1px; }
-  50% { --shake-x: -1px; --shake-y: 0px; }
-  100% { --shake-x: 0px; --shake-y: 0px; }
+  0% { translate: 0 5px; }
+  14% { translate: -3px -3px; }
+  30% { translate: 3px 2px; }
+  50% { translate: -2px 0; }
+  100% { translate: 0 0; }
 }
 
 @keyframes hero-jolt {
-  0% { --shake-x: -5px; --shake-y: 3px; }
-  35% { --shake-x: 3px; --shake-y: -2px; }
-  100% { --shake-x: 0px; --shake-y: 0px; }
+  0% { translate: -5px 3px; }
+  35% { translate: 3px -2px; }
+  100% { translate: 0 0; }
 }
 
 @keyframes logo-surge {
@@ -1497,15 +1653,12 @@ a:focus-visible {
   }
   4% {
     opacity: 1;
-    filter: brightness(4);
   }
   8%, 12% {
     opacity: 0.15;
-    filter: brightness(1);
   }
   14% {
     opacity: 1;
-    filter: brightness(2.5);
   }
   22% {
     opacity: 0.4;
@@ -1552,9 +1705,16 @@ a:focus-visible {
   50% { opacity: 0.8; }
 }
 
+/* Breathing glow pauses while the logo is scrolled out of view (assets/site.js) */
+.landing.is-offscreen::before,
+.landing.is-offscreen::after {
+  animation-play-state: paused;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .landing::before,
-  .landing,
+  .landing > :not(.highlights),
+  .highlights > *,
   .landing::after,
   .brand-full-logo svg,
   .brand-full-logo g > *,
@@ -2363,13 +2523,28 @@ a:focus-visible {
 }
 
 /* Forward entrance */
+/* The title's letters used to animate letter-spacing (0.04em to -0.04em), which re-laid out
+   and repainted the title every frame. Now each letter is its own box placed by translate,
+   and the spacing animation moves them on the compositor instead (the script after the title
+   in News/forward.html). The old version is in _backup/forward-entrance. */
 @keyframes statement-title-in {
   from {
     opacity: 0;
     transform: translateY(56px) scale(0.94);
     filter: blur(18px);
-    letter-spacing: 0.04em;
   }
+}
+
+/* Inline boxes don't kern against each other, so each letter is nudged back to where the
+   font's kerning puts it (--fix, in em, measured by the script). */
+.statement-title-letters {
+  position: relative;
+  white-space: nowrap;
+}
+
+.statement-title-letters > span {
+  display: inline-block;
+  translate: calc(var(--fix, 0) * 1em) 0;
 }
 
 @keyframes statement-rise {

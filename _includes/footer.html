@@ -33,3 +33,50 @@
 </section>
 <p class="footer-tip"><span class="footer-tip-label">Tip:</span> <span class="footer-tip-text">Saying &ldquo;gg&rdquo; is free. Try it.</span></p>
 <p class="footer-links"><a href="/News/changelog.html">Changelog</a><span aria-hidden="true"> · </span><a href="/terms/">Terms of Service</a></p>
+<script>
+    // Runs as the page is parsed, before the first paint, so these don't land mid-animation
+    // when site.js arrives late on a slow connection.
+    (() => {
+      // Boot-in entrance: staggers .boot-line, .boot-section and .boot-card on body.boot-in
+      // pages (styles.css). The changelog sets its own for releases it adds later.
+      if (document.body.classList.contains("boot-in")) {
+        let at = 220;
+        for (const el of document.querySelectorAll(".boot-line, .boot-section, .boot-card")) {
+          el.style.setProperty("--boot", Math.min(at, 900));
+          at += el.classList.contains("boot-card") ? 55 : 90;
+        }
+      }
+
+      // Phones: the navbar links collapse behind a menu button (styles.css, "Mobile menu").
+      // Without this script the links stay in a row that scrolls sideways on its own.
+      const header = document.querySelector(".site-header");
+      const nav = header?.querySelector(".site-nav");
+      if (!nav) return;
+      nav.id ||= "site-nav";
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "nav-toggle";
+      button.setAttribute("aria-controls", nav.id);
+      button.setAttribute("aria-expanded", "false");
+      button.setAttribute("aria-label", "Menu");
+      button.innerHTML = '<span aria-hidden="true"></span>';
+      header.append(button);
+      header.classList.add("has-menu");
+      const setOpen = (open) => {
+        header.classList.toggle("menu-open", open);
+        button.setAttribute("aria-expanded", String(open));
+      };
+      button.addEventListener("click", () => setOpen(!header.classList.contains("menu-open")));
+      nav.addEventListener("click", (event) => event.target.closest("a") && setOpen(false));
+      document.addEventListener("click", (event) => !header.contains(event.target) && setOpen(false));
+      document.addEventListener("keydown", (event) => {
+        if (event.key !== "Escape" || !header.classList.contains("menu-open")) return;
+        setOpen(false);
+        button.focus();
+      });
+      // Close when the screen gets wide enough for the full navbar.
+      matchMedia("(min-width: 35rem)").addEventListener("change", (event) => event.matches && setOpen(false));
+      // Back/forward cache restores the page as it was left.
+      addEventListener("pageshow", () => setOpen(false));
+    })();
+</script>

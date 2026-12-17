@@ -1,0 +1,282 @@
+---
+---
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#030908" />
+    <meta name="description" content="Forward: a statement from the Brawlback team on the launch, the codebase, and what comes next." />
+    <title>Forward · Brawlback</title>
+    <!-- Link previews -->
+    <meta property="og:type" content="article" />
+    <meta property="og:site_name" content="Brawlback" />
+    <meta property="og:title" content="Forward · Brawlback" />
+    <meta property="og:description" content="Forward: a statement from the Brawlback team on the launch, the codebase, and what comes next." />
+    <meta property="og:url" content="https://brawlback.gg/News/forward.html" />
+    <meta property="og:image" content="https://brawlback.gg/assets/thumbnails/forwardthumb.png" />
+    <meta property="og:image:width" content="1920" />
+    <meta property="og:image:height" content="1080" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:image" content="https://brawlback.gg/assets/thumbnails/forwardthumb.png" />
+    <link rel="icon" type="image/svg+xml" href="../assets/favicon.svg" />
+    <link rel="preload" href="../assets/fonts/bricolage-grotesque-latin.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="../assets/fonts/geist-latin.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="../assets/fonts/geist-mono-latin.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="stylesheet" href="../styles.css" />
+    {% include theme.html %}
+    <script src="../assets/site.js" defer></script>
+  </head>
+  <body class="doc-page statement-page" data-news-id="forward">
+    <header class="site-header">
+      <a class="brand-link" href="../index.html" aria-label="Brawlback home">
+        <svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 662.04 624.51"><g fill="currentColor"><path d="M205.68,269.48l101.79,58.77v117.54l-101.79,58.77-101.79-58.77v-117.54l101.79-58.77M205.68,149.51L0,268.26v237.5l205.68,118.75,205.68-118.75v-237.5l-205.68-118.75h0Z"/><polygon points="540.07 191.66 540.07 191.64 540.05 191.65 333.68 72.5 332.79 192.19 436.07 251.82 436.07 370.72 540.07 429.73 540.07 191.66 540.07 191.66 540.07 191.66"/><polygon points="662.04 119.16 662.04 119.14 662.02 119.15 455.65 0 454.76 119.69 558.04 179.32 558.04 298.22 662.04 357.23 662.04 119.16 662.04 119.16 662.04 119.16"/></g></svg>
+      </a>
+      <nav class="site-nav" aria-label="Site">
+        <a href="../index.html">Home</a>
+        <a href="../News/index.html" aria-current="page">News</a>
+        <a href="../faq/index.html">FAQ</a>
+        <a href="../guides/configs.html">Configs</a>
+        <a href="https://discord.com/invite/dzYRN32k4D" target="_blank" rel="noopener noreferrer">Discord</a>
+        <a href="../guides/credits.html">Credits</a>
+      </nav>
+    </header>
+
+    <div class="doc-layout statement-layout">
+      <nav class="doc-nav statement-nav" aria-label="Chapters">
+        <p class="eyebrow">Chapters</p>
+        <ol>
+          <li><a href="#apology">An apology</a></li>
+          <li><a href="#codebase">The codebase</a></li>
+          <li><a href="#crossplay">On collaboration/crossplay</a></li>
+          <li><a href="#moving-forward">Moving forward</a></li>
+          <li><a href="#commitments">Our commitments to you</a></li>
+          <li><a href="#thank-you">Thank you</a></li>
+        </ol>
+      </nav>
+
+      <main class="doc statement">
+        <header class="doc-intro">
+          <h1 class="statement-title">Forward.</h1>
+        </header>
+
+      <section id="intro" class="statement-intro">
+        <p>Hi. We've got some things to talk about. <br><br> Brawlback officially launched on December 1st, 2026, almost five years out from the project's beginning. Some of the events that have transpired both before and after that date have been marked by missteps, by confusion, and by ire.</p>
+        <p>We've made our share of mistakes along the way, and we don't intend to run from them.</p>
+        <p>Hopefully, this piece will serve to cover everything of note that has occurred surrounding Brawlback's development and rollout, provide a platform for us to take accountability, explain the current state of the project and our codebase, and provide a roadmap for what the future looks like. Lots to cover.</p>
+      </section>
+
+      <section id="apology">
+        <h2>An apology</h2>
+        <p>Let's be straightforward. We messed up. We did not handle our responsibility to the community with the care that it demanded.</p>
+        <p>We did not ship what we promised you. We were not upfront about our development process, or about the state of the product. We did not conduct ourselves like professionals or as stewards of the community and the games we love. We broadcast strong views on issues like AI, and worse, we actively engaged in hypocrisy in doing so.</p>
+        <p>Releasing the product in this state was fully within our control to do (or not do). We did not release a product that reflects the community's expectations.</p>
+        <p>Some people have told us that we shouldn't listen to criticism because the community is unfair or "spoiled". We reject this. We think the community's expectations were fair. It was our responsibility to meet them, and we didn't.</p>
+        <p>We also made some big mistakes in terms of our conduct. We were defensive, crass, and often hostile when faced with completely fair competition.</p>
+        <p>Though the developers involved in the above behavior are no longer with Brawlback, we think it's important to take full responsibility. Our behavior was defensive and unprofessional. We should have handled that better.</p>
+        <p>Today, Brawlback is under new leadership, and the team is made up of many new faces. However, this is not an excuse to handwave criticism. It is a team's responsibility to rein each other in, to coordinate, and to remind each other that on a public forum like social media, your actions reflect on the whole team.</p>
+        <p>We're committed both to doing better and to trying to rectify these mistakes going forward. You have our word on that.</p>
+      </section>
+
+      <section id="codebase">
+        <h2>The codebase</h2>
+        <p>Recently, we were made aware that sections of our codebase appeared to be copied from other projects without our knowledge. We want to provide a brief timeline that breaks down how we got here.</p>
+
+        <ol class="timeline">
+          <li class="timeline-event">
+            <time datetime="2021-12">December 2021</time>
+            <p>The Brawlback project launches, and development begins on a memory tracking-based rollback approach similar to Slippi.</p>
+          </li>
+          <li class="timeline-gap" aria-hidden="true">Five years of development pass</li>
+          <li class="timeline-event">
+            <time datetime="2026-10-06">October 6, 2026</time>
+            <p>The YouGame platform launches, alongside its fork of the Dolphin emulator called Orca (now called YG Dolphin). Development of a fork of Brawlback called Brawl Online also begins.</p>
+          </li>
+          <li class="timeline-event">
+            <time datetime="2026-10-07">October 7, 2026</time>
+            <p>Faced with a long development roadmap and fast-moving competitors, the team hands development chiefly over to NyxTheShield. This was done with the intention of doing a full rewrite built on top of Orca.</p>
+          </li>
+          <li class="timeline-event">
+            <time datetime="2026-10">October ~15–20, 2026</time>
+            <p>A fork of Brawlback called Brawl Online is released.</p>
+          </li>
+          <li class="timeline-event">
+            <time datetime="2026-10-22">October 22, 2026</time>
+            <p>The Brawlback-Dolphin repository is cloned, and the original deleted, which also deleted the commit history. The new, unreleased repo is temporarily made private. At the time, we assumed this was to keep the codebase under wraps before launch. Emotions were high around this time, so there was a lot of buy-in on this idea.</p>
+          </li>
+          <li class="timeline-event is-key">
+            <time datetime="2026-12-01">December 1, 2026</time>
+            <p>The v1.0.0 release of Brawlback launches.</p>
+          </li>
+          <li class="timeline-event">
+            <time datetime="2026-12-05">December 5, 2026</time>
+            <p>NyxTheShield departs from the team.</p>
+          </li>
+          <li class="timeline-event">
+            <time datetime="2026-12-06">December 6, 2026</time>
+            <p>A member of our current team privately alerts us that, upon reviewing sections of the code, large amounts of it, which had not been reviewed before, appear to be copied directly from Brawl Online. This triggers a wide-scale audit of the entire codebase.</p>
+          </li>
+        </ol>
+
+        <p>To those of you not familiar, inside of a code file, there are some lines called "comments" that are not treated as executable strings of code. Rather, they are static lines of text meant to provide context to people who are reviewing the code later. We were sure code was copied because not only did the strings match, the comments did too.</p>
+        <p>We had an internal rule that we were not to take code from Brawl Online. It still happened multiple times. This could have been prevented with a coherent review policy. At the time, we did not have mutually agreed-upon guidelines for code review. Our approach to development was fast and loose, and messy, so contributors were allowed to push lots of updates without proper checks. This was deeply irresponsible.</p>
+        <p>While the GPLv2 license allows open-source forks to reuse each other's code, pulling in Brawl Online's work without credit goes against open-source norms and basic decency.</p>
+        <p>We'd like to formally apologize to the Brawl Online team for this. We will be crediting them for their optimizations going forward.</p>
+        <p>NyxTheShield is no longer part of the Brawlback team. That said, we do not want to use him as a scapegoat, and <strong>we strongly ask that you do not harass him</strong>.</p>
+
+        <h2>State of the codebase</h2>
+        <p>The vast majority of the v1.0.0 release of Brawlback was written by NyxTheShield in the span of less than two months. Almost none of our pre-existing code was used, including for our old launcher, our old rollback stack, or in-game menus.</p>
+        <p>Updates since the release of v1.0.2 have been focused chiefly on fixing bugs and rewriting the majority of our codebase around new libraries, improving Brawlback substantially in the process. We are hard at work on this task and making solid progress daily.</p>
+      </section>
+
+      <section id="crossplay">
+        <h2>On collaboration/crossplay</h2>
+        <p>We've repeatedly been asked to implement crossplay with other clients like Brawl Online or YouGame.</p>
+        <p>We're not opposed to crossplay. However, our full focus currently is on revamping and improving Brawlback itself. We'd like to remain focused on that goal, at least for the time being.</p>
+        <p>If and when we do implement crossplay, we'd like to do it elegantly. Ideally, we would be open to adopting an open protocol for inter-client matchmaking, as opposed to building other clients directly into ours. We're vaguely aware of several such protocols being developed concurrently. If any of them release and look to be a good fit, we're open to adopting one.</p>
+      </section>
+
+      <section id="moving-forward">
+        <h2>Moving forward</h2>
+        <p>Our first priority has been making things right with the community, and making amends with everyone we might have hurt. We've reached out to several parties privately to apologize. This very document is also part of this process.</p>
+        <p>With the team reorganized and under new leadership, we weighed a few options when figuring out how to move forward. One option we considered was winding down Brawlback completely. However, we ultimately decided against this. We think we have a unique philosophy within the pool of Brawl rollback clients currently available. This new team is confident that it can still deliver a product that people will want to play, and in a small fraction of the time.</p>
+        <p>One of the first things we did was establish five axioms or "north stars" that will guide every decision we make regarding development. We'd like to release these separately, with greater detail, sometime soon. For now, here's the simplified list:</p>
+
+        <ol class="numbered">
+          <li>Our #1 priority is vBrawl and Project+. Other Brawl mods come right after, and other games entirely come last.</li>
+          <li>Brawlback is based on the Dolphin emulator, and aims to support projects that run on it. As such, we have no plans to support things like decompilations at this time.</li>
+          <li>We want the user experience, from setup to queuing for a match, to be as seamless as possible.</li>
+          <li>We are prioritizing the competitive community, meaning we are aiming for as much faithfulness to an offline console experience as possible.</li>
+          <li>We want to be receptive to the community, and push for features that make them feel heard.</li>
+        </ol>
+
+        <h3>Our process</h3>
+        <p>Development is now organized by issue, and we have a stringent process relating to how issues get resolved, including assigning different team members to different issues depending on their strengths. We now have a strict code review policy, and will be applying greater scrutiny to proposed changes. We have regular team meetings where we lay out goals in clear, written language.</p>
+        <p>We're employing the "Whiteboard Defense" strategy when it comes to development. Any developer must be able to pull aside any other, at any time, and ask them to justify why they made a change. If it's clear they either can't justify their contribution, or don't understand what their code is doing, their change will not make it to production.</p>
+        <p>The point above also applies to our AI policy. We will allow AI to assist our developers on some tasks, like prototyping, but it can't do your job for you. All production code must hold up under scrutiny. You have to understand what you're shipping.</p>
+
+        <h3>Future updates &amp; roadmap</h3>
+        <p>We're working on rewriting more or less every component of Brawlback, with sufficient documentation that maintaining it will be dead simple.</p>
+        <p>We are about to publish a full rewrite of our client, with a totally new frontend system utilizing SolidJS. It has UI improvements and a bunch of new features, too. It should be very fast and pleasing to use. <strong>Shoutout to Sejong!</strong></p>
+        <p>We're working on a full rewrite of our rollback stack. We have a proof of concept that we've benchmarked, and it is, in a few words, <strong><em>really good.</em></strong> It runs almost twice as fast as our current stack. We're confident you'll fall in love with the way gameplay feels when it's done. This new approach is going to make features like spectating far easier to implement, so expect that soon as well.</p>
+        <p>We're also making steady progress on our own in-game menuing system, which will help move functions out of the client and into the game. This means less fiddling with your mouse and keyboard and more time in the game itself.</p>
+        <p>Adding menus will also enable us to implement Brawlback Ranked, which is officially on the way! We'll have more to say about this soon, but we are tremendously excited to see what you think.</p>
+        <p>As an aside, we welcome pull requests from the public! Are you a developer who thinks they can help improve Brawlback? Submit a pull request to one of our repos <a href="https://github.com/Brawlback-Team">here</a>, and hit us up in the Discord to discuss if you'd like. We review every single PR, and will always at least <em>consider</em> your change.</p>
+      </section>
+
+      <section id="commitments">
+        <h2>Our commitments to you</h2>
+        <p>We want what's best for these games because they're genuinely meaningful to us. We grew up in the scene, went to the locals, loaded up the SD cards, mourned the death of the PMDT, and so on. We want to build something truly excellent that supports these games forever and helps their communities thrive. As such, here are our commitments to you going forward:</p>
+
+        <ol class="numbered">
+          <li>We will conduct ourselves professionally and as stewards of the community.</li>
+          <li>We will listen to you. We want Brawlback to feel like it's yours, too. Your feedback will be taken seriously, always.</li>
+          <li>We will keep you in the loop on progress and be as transparent about development as possible. We want to arrange regular progress reports, and are currently deciding on frequency.</li>
+          <li>We will work at a reasonable pace and take the development of Brawlback seriously.</li>
+          <li>Should a time ever come where we need to step back for a bit, causing a delay between updates, we will let you know beforehand.</li>
+        </ol>
+      </section>
+
+      <section id="thank-you">
+        <h2>Thank you</h2>
+        <p>Evidently, there are a fair number of people who have lost interest in Brawlback. This is totally reasonable. We would love to win you back, not by telling you, but by showing you. Still, we understand we probably can't win back everybody. This is okay; thank you for giving us a chance at all.</p>
+        <p>There are moments now and then when we ask ourselves why we're doing this. Will people still care? Will they still play? Is it worth it?</p>
+        <p>Then, a message comes in, on Discord, in DMs, or anywhere else, from someone talking about how they're having fun with their friends on Brawlback. How they haven't played Brawl or P+ in years, and how getting back into it has been a complete joy. Or about how it's caused people to reconnect with old friends. We've even gotten messages that Brawlback has reinvigorated small local scenes.</p>
+        <p><strong>You are our answer. We do this for you.</strong> <br><br>We won't stop, and will try ridiculously hard from now on not to let you down.</p>
+        <p>To everyone who has stuck with us, whether you're queuing every night or chilling in the Discord, and to everyone who has ever played even a single match on Brawlback:</p>
+        <p>Thank you so much.</p>
+        <p>Lots to be done. Let's get to work.</p>
+        <p class="signoff">Team Brawlback</p>
+      </section>
+      </main>
+    </div>
+    <script>
+      // Chapter list: show after scrolling, mark the current chapter, smooth scroll on click.
+      (() => {
+        const nav = document.querySelector(".statement-nav");
+        const links = [...nav.querySelectorAll("a")];
+        const chapters = links.map((link) => document.querySelector(link.hash));
+
+        let shown = false;
+        let marked;
+        function update() {
+          if (!shown && scrollY > 80) {
+            shown = true;
+            nav.classList.add("is-visible");
+          }
+
+          // The last chapter past the line is the current one, so search from the end.
+          const line = innerHeight * 0.35;
+          let current = null;
+          for (let i = chapters.length - 1; i >= 0; i--) {
+            if (chapters[i].getBoundingClientRect().top <= line) {
+              current = links[i];
+              break;
+            }
+          }
+          if (current === marked) return;
+          marked = current;
+          links.forEach((link) => {
+            if (link === current) link.setAttribute("aria-current", "true");
+            else link.removeAttribute("aria-current");
+          });
+        }
+
+        // At most once per frame.
+        let updateDue = 0;
+        function updateSoon() {
+          updateDue ||= requestAnimationFrame(() => {
+            updateDue = 0;
+            update();
+          });
+        }
+
+        const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)");
+        let glide = 0;
+
+        function glideTo(target) {
+          const offset = parseFloat(getComputedStyle(target).scrollMarginTop) || 0;
+          const start = scrollY;
+          const end = Math.min(
+            target.getBoundingClientRect().top + scrollY - offset,
+            document.documentElement.scrollHeight - innerHeight
+          );
+          const distance = end - start;
+          const duration = Math.min(650, 250 + Math.abs(distance) * 0.08);
+          const began = performance.now();
+          const id = ++glide;
+
+          function step(now) {
+            if (id !== glide) return;
+            const t = Math.min(1, (now - began) / duration);
+            const eased = 1 - Math.pow(1 - t, 4);
+            scrollTo(0, start + distance * eased);
+            if (t < 1) requestAnimationFrame(step);
+          }
+          requestAnimationFrame(step);
+        }
+
+        // Cancel the glide when the user scrolls.
+        ["wheel", "touchstart", "keydown"].forEach((type) =>
+          addEventListener(type, () => glide++, { passive: true })
+        );
+
+        links.forEach((link, i) => {
+          link.addEventListener("click", (event) => {
+            if (reduceMotion.matches) return;
+            event.preventDefault();
+            history.pushState(null, "", link.hash);
+            glideTo(chapters[i]);
+          });
+        });
+
+        addEventListener("scroll", updateSoon, { passive: true });
+        addEventListener("resize", updateSoon);
+        update();
+      })();
+    </script>
+    <footer class="site-footer">
+      {% include footer.html %}
+    </footer>
+  </body>
+</html>

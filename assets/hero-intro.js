@@ -15,6 +15,7 @@
   const LIT = [...Array.from({ length: 8 }, (_, i) => 660 + i * 45 + 129), 1204];
   const CURRENT = 620;
   const K = 1204; // K holds lit
+  const HITSTOP = 120; // the CSS holds the word white-hot this long after the K
   const END = 2000;
 
   const root = getComputedStyle(document.documentElement);
@@ -104,12 +105,65 @@
   const noise = [];
   const fired = new Set();
 
-  function spray(x, y, count, speed, { angle = null, spread = Math.PI * 2, gravity = 1400 } = {}) {
+  // pops: the share of sparks that are blinking white dots instead of streaks (the K's crackle).
+  function spray(x, y, count, speed, { angle = null, spread = Math.PI * 2, gravity = 1400, pops = 0 } = {}) {
     for (let i = 0; i < count; i++) {
       const a = angle === null ? Math.random() * Math.PI * 2 : angle + (Math.random() - 0.5) * spread;
       const v = speed * (0.25 + Math.random() ** 0.6 * 0.75);
-      sparks.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: rand(0.25, 0.75), age: 0, gravity, width: rand(1, 2.2), color: Math.random() < 0.6 ? HOT : ACCENT });
+      const spark = { x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: rand(0.25, 0.75), age: 0, gravity, width: rand(1, 2.2), color: Math.random() < 0.6 ? HOT : ACCENT };
+      // Blinks 2 to 4 times: on and off in steps of `blink` seconds, from a random phase
+      if (Math.random() < pops) Object.assign(spark, { pop: true, life: rand(0.25, 0.45), blink: rand(0.05, 0.08), phase: Math.floor(rand(0, 2)), color: HOT });
+      sparks.push(spark);
     }
+  }
+
+  // Electric arcs off the K during its hit-stop. A new set every ARC_STEP ms so they flicker.
+  const ARC_STEP = 33;
+  let arcSet = -1;
+  let arcs = [];
+  // A jagged line from a to b: each pass splits every segment and pushes its middle sideways.
+  function bolt(ax, ay, bx, by, rough) {
+    let pts = [[ax, ay], [bx, by]];
+    for (let pass = 0, r = rough; pass < 4; pass++, r *= 0.55) {
+      const next = [pts[0]];
+      for (let i = 1; i < pts.length; i++) {
+        const [x0, y0] = pts[i - 1];
+        const [x1, y1] = pts[i];
+        const len = Math.hypot(x1 - x0, y1 - y0) || 1;
+        const off = rand(-r, r);
+        next.push([(x0 + x1) / 2 - ((y1 - y0) / len) * off, (y0 + y1) / 2 + ((x1 - x0) / len) * off], pts[i]);
+      }
+      pts = next;
+    }
+    return pts;
+  }
+  function makeArcs() {
+    const [kx0, kx1] = glyphs[8];
+    const tall = wordBottom - wordTop;
+    const from = () => [rand(kx0, kx1), rand(wordTop, wordBottom)];
+    const list = [];
+    // To the three letters before the K
+    for (const g of [glyphs[7], glyphs[6], glyphs[5]]) {
+      if (Math.random() < 0.75) list.push(bolt(...from(), rand(g[0], g[1]), rand(wordTop, wordBottom), tall * 0.4));
+    }
+    // Out into space, mostly to the right
+    const out = 2 + (Math.random() < 0.5 ? 1 : 0);
+    for (let i = 0; i < out; i++) {
+      const [x, y] = from();
+      const a = rand(-1.3, 1.3) + (Math.random() < 0.25 ? Math.PI : 0);
+      const reach = tall * rand(1.2, 2.6);
+      list.push(bolt(x, y, x + Math.cos(a) * reach, y + Math.sin(a) * reach, tall * 0.35));
+    }
+    // Small forks
+    for (const pts of list.slice()) {
+      if (Math.random() < 0.45) {
+        const [x, y] = pts[Math.floor(rand(pts.length * 0.3, pts.length * 0.7))];
+        const a = rand(0, Math.PI * 2);
+        const reach = tall * rand(0.25, 0.5);
+        list.push(bolt(x, y, x + Math.cos(a) * reach, y + Math.sin(a) * reach, tall * 0.15));
+      }
+    }
+    return list;
   }
 
   function glitchBlocks(cx, cy, spreadX, spreadY, count) {
@@ -170,14 +224,14 @@
       const [x0, x1] = glyphs[8];
       const cy = (wordTop + wordBottom) / 2;
       // Sparks off the K
-      spray(x1, cy, 34, 1900, { angle: -0.15, spread: 1.1, gravity: 1400 });
-      spray(x1 - (x1 - x0) * 0.3, wordTop, 14, 1400, { angle: -0.6, spread: 0.9, gravity: 1600 });
-      spray(x1, wordBottom, 10, 1200, { angle: 0.25, spread: 0.6, gravity: 1200 });
+      spray(x1, cy, 34, 1900, { angle: -0.15, spread: 1.1, gravity: 1400, pops: 0.3 });
+      spray(x1 - (x1 - x0) * 0.3, wordTop, 14, 1400, { angle: -0.6, spread: 0.9, gravity: 1600, pops: 0.3 });
+      spray(x1, wordBottom, 10, 1200, { angle: 0.25, spread: 0.6, gravity: 1200, pops: 0.3 });
       glitchBlocks((x0 + x1) / 2, cy, (x1 - x0) * 1.4, (wordBottom - wordTop), 12);
       const mid = (glyphs[0][0] + x1) / 2;
       const span = x1 - glyphs[0][0];
       glitchBlocks(mid, cy, span * 0.6, (wordBottom - wordTop) * 1.5, 30);
-      for (const [g0, g1] of glyphs.slice(0, 8)) spray((g0 + g1) / 2, cy, 6, 1100, { angle: -Math.PI / 2, spread: 2.4, gravity: 1500 });
+      for (const [g0, g1] of glyphs.slice(0, 8)) spray((g0 + g1) / 2, cy, 6, 1100, { angle: -Math.PI / 2, spread: 2.4, gravity: 1500, pops: 0.3 });
       flashes.push({ x: (x0 + x1) / 2, y: cy, r: (x1 - x0) * 3, life: 0.12, age: 0 });
     });
   }
@@ -198,6 +252,7 @@
   let t0 = null;
   let last = 0;
   const anim = hex.getAnimations()[0];
+  const rate = anim?.playbackRate || 1;
 
   function frame(now) {
     if (t0 === null) {
@@ -206,8 +261,9 @@
       // Before the impact, while frames are light.
       buildGrid();
     }
-    const t = now - t0;
-    const dt = Math.min((now - last) / 1000, 0.05);
+    // Follows the logo animation's playback rate, should it ever be sped up.
+    const t = (now - t0) * rate;
+    const dt = Math.min((now - last) / 1000, 0.05) * rate;
     last = now;
     fire(t);
     ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
@@ -277,6 +333,30 @@
         ctx.fillStyle = lg;
         ctx.fillRect(Math.min(from, from + dir * reach), cy - 1, reach, 2);
       }
+    }
+
+    // Electric arcs during the K's hit-stop
+    const hs = t - K;
+    if (hs >= 0 && hs < HITSTOP) {
+      const set = Math.floor(hs / ARC_STEP);
+      if (set !== arcSet) {
+        arcSet = set;
+        arcs = makeArcs();
+      }
+      ctx.lineJoin = "round";
+      // Glow, then the white core, both scaled with the logo
+      for (const [color, width, alpha] of [[ACCENT, Math.max(4, 16 * k), 0.45], [HOT, Math.max(1.5, 5 * k), 1]]) {
+        ctx.globalAlpha = alpha * (Math.random() < 0.15 ? 0.5 : 1);
+        ctx.strokeStyle = color;
+        ctx.lineWidth = width;
+        ctx.beginPath();
+        for (const pts of arcs) {
+          ctx.moveTo(pts[0][0], pts[0][1]);
+          for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]);
+        }
+        ctx.stroke();
+      }
+      ctx.lineJoin = "miter";
     }
 
     // Second grid wave, from the K
@@ -399,6 +479,15 @@
       s.vy = s.vy * drag + s.gravity * dt;
       s.x += s.vx * dt;
       s.y += s.vy * dt;
+      if (s.pop) {
+        // Blinking dot: off every other step
+        if ((Math.floor(s.age / s.blink) + s.phase) % 2) continue;
+        const r = s.width * (1.1 - q * 0.5);
+        ctx.globalAlpha = 1 - q * 0.6;
+        ctx.fillStyle = HOT;
+        ctx.fillRect(s.x - r, s.y - r, r * 2, r * 2);
+        continue;
+      }
       ctx.globalAlpha = (1 - q) * (Math.random() < 0.08 ? 0.3 : 1);
       ctx.strokeStyle = q > 0.45 && s.color === HOT ? ACCENT : s.color;
       ctx.lineWidth = s.width * (1 - q * 0.6);
