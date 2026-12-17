@@ -25,7 +25,6 @@
     <link rel="stylesheet" href="../styles.css" />
     {% include theme.html %}
     <script src="../assets/site.js" defer></script>
-    <script src="../assets/news-badge.js" defer></script>
   </head>
   <body class="doc-page statement-page" data-news-id="forward">
     <header class="site-header">
@@ -197,17 +196,37 @@
         const links = [...nav.querySelectorAll("a")];
         const chapters = links.map((link) => document.querySelector(link.hash));
 
+        let shown = false;
+        let marked;
         function update() {
-          if (scrollY > 80) nav.classList.add("is-visible");
+          if (!shown && scrollY > 80) {
+            shown = true;
+            nav.classList.add("is-visible");
+          }
 
+          // The last chapter past the line is the current one, so search from the end.
           const line = innerHeight * 0.35;
           let current = null;
-          chapters.forEach((chapter, i) => {
-            if (chapter.getBoundingClientRect().top <= line) current = links[i];
-          });
+          for (let i = chapters.length - 1; i >= 0; i--) {
+            if (chapters[i].getBoundingClientRect().top <= line) {
+              current = links[i];
+              break;
+            }
+          }
+          if (current === marked) return;
+          marked = current;
           links.forEach((link) => {
             if (link === current) link.setAttribute("aria-current", "true");
             else link.removeAttribute("aria-current");
+          });
+        }
+
+        // At most once per frame.
+        let updateDue = 0;
+        function updateSoon() {
+          updateDue ||= requestAnimationFrame(() => {
+            updateDue = 0;
+            update();
           });
         }
 
@@ -250,8 +269,8 @@
           });
         });
 
-        addEventListener("scroll", update, { passive: true });
-        addEventListener("resize", update);
+        addEventListener("scroll", updateSoon, { passive: true });
+        addEventListener("resize", updateSoon);
         update();
       })();
     </script>

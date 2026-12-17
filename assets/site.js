@@ -313,21 +313,36 @@
     const links = [...document.querySelectorAll('.doc-layout-sidebar .doc-nav a[href^="#"]')];
     if (!links.length) return;
     const sections = links.map((link) => document.getElementById(decodeURIComponent(link.hash.slice(1))));
+    let marked = null;
     const markCurrent = () => {
       const line = innerHeight * 0.35;
       // At the bottom of the page, count the last sections as reached.
       const atEnd = innerHeight + scrollY >= document.documentElement.scrollHeight - 2;
+      // The last section past the line is the current one, so search from the end.
       let current = links[0];
-      sections.forEach((section, i) => {
-        if (section && (section.getBoundingClientRect().top <= line || atEnd)) current = links[i];
-      });
+      for (let i = sections.length - 1; i >= 0; i--) {
+        if (sections[i] && (atEnd || sections[i].getBoundingClientRect().top <= line)) {
+          current = links[i];
+          break;
+        }
+      }
+      if (current === marked) return;
+      marked = current;
       for (const link of links) {
         if (link === current) link.setAttribute("aria-current", "true");
         else link.removeAttribute("aria-current");
       }
     };
-    addEventListener("scroll", markCurrent, { passive: true });
-    addEventListener("resize", markCurrent);
+    // At most once per frame.
+    let markDue = 0;
+    const markSoon = () => {
+      markDue ||= requestAnimationFrame(() => {
+        markDue = 0;
+        markCurrent();
+      });
+    };
+    addEventListener("scroll", markSoon, { passive: true });
+    addEventListener("resize", markSoon);
     markCurrent();
     let glide = 0;
     ["wheel", "touchstart", "keydown"].forEach((type) => addEventListener(type, () => glide++, { passive: true }));

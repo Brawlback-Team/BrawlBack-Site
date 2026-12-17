@@ -205,34 +205,6 @@ body {
   text-wrap: balance;
 }
 
-.features {
-  display: grid;
-  width: 100%;
-  max-width: 960px;
-  gap: var(--space-md);
-}
-
-.feature {
-  display: grid;
-  align-content: start;
-  gap: var(--space-xs);
-  padding-top: var(--space-sm);
-  border-top: var(--rule-hair) solid var(--color-rule);
-}
-
-.feature h3 {
-  margin: 0;
-  font-size: var(--text-md);
-  font-weight: 600;
-}
-
-.feature p {
-  margin: 0;
-  color: var(--color-muted);
-  font-size: var(--text-sm);
-  line-height: 1.5;
-}
-
 .site-footer {
   flex: none;
   padding: var(--space-md) var(--space-sm);
@@ -331,11 +303,6 @@ body {
 
   .intro h2 {
     font-size: var(--text-2xl);
-  }
-
-  .features {
-    grid-template-columns: repeat(3, 1fr);
-    gap: var(--space-lg);
   }
 }
 
@@ -1269,39 +1236,6 @@ a:focus-visible {
   }
 }
 
-.feature {
-  position: relative;
-}
-
-.feature::before {
-  position: absolute;
-  top: calc(var(--rule-hair) * -1);
-  left: 0;
-  width: 100%;
-  height: var(--rule-fine);
-  background: var(--color-accent);
-  content: "";
-  scale: 0 1;
-  transform-origin: left;
-  transition: scale 450ms var(--ease-out);
-}
-
-.feature:hover::before {
-  scale: 1 1;
-}
-
-.feature h3 {
-  transition: color var(--dur-hover) var(--ease-out);
-}
-
-.feature:hover h3 {
-  color: var(--color-accent);
-}
-
-.feature {
-  animation: rise 800ms var(--ease-out) backwards;
-}
-
 .highlight {
   animation: rise 700ms var(--ease-out) backwards;
 }
@@ -1311,24 +1245,15 @@ a:focus-visible {
 .highlight:nth-child(3) { animation-delay: 1290ms; }
 .highlight:nth-child(4) { animation-delay: 1360ms; }
 
-.feature:nth-child(1) { animation-delay: 1200ms; }
-.feature:nth-child(2) { animation-delay: 1280ms; }
-.feature:nth-child(3) { animation-delay: 1360ms; }
-
 /* Reveal on scroll where supported */
 @supports (animation-timeline: view()) {
   .highlights,
-  .highlight,
-  .feature {
+  .highlight {
     animation: rise linear both;
     animation-delay: 0ms;
     animation-timeline: view();
     animation-range: entry 0% entry 80%;
   }
-
-  .feature:nth-child(1) { animation-range: entry 0% entry 70%; animation-delay: 0ms; }
-  .feature:nth-child(2) { animation-range: entry 10% entry 80%; animation-delay: 0ms; }
-  .feature:nth-child(3) { animation-range: entry 20% entry 90%; animation-delay: 0ms; }
 
   .highlight:nth-child(2) { animation-range: entry 10% entry 80%; }
   .highlight:nth-child(3) { animation-range: entry 20% entry 90%; }
@@ -1565,20 +1490,6 @@ a:focus-visible {
   }
 }
 
-@keyframes logo-surge-small {
-  0% {
-    filter: brightness(1.6) drop-shadow(-6px 0 0 color-mix(in oklch, var(--color-accent) 45%, transparent)) drop-shadow(0 0 30px var(--color-accent));
-    animation-timing-function: steps(1, jump-end);
-  }
-  35% {
-    filter: brightness(1.15) drop-shadow(3px 0 0 color-mix(in oklch, #fff 35%, transparent)) drop-shadow(0 0 28px color-mix(in oklch, var(--color-accent) 30%, transparent));
-    animation-timing-function: steps(1, jump-end);
-  }
-  70%, 100% {
-    filter: brightness(1) drop-shadow(0 0 0 transparent) drop-shadow(0 0 28px color-mix(in oklch, var(--color-accent) 18%, transparent));
-  }
-}
-
 @keyframes lattice-burst {
   0% {
     opacity: 0;
@@ -1652,15 +1563,13 @@ a:focus-visible {
   .intro p,
   .downloads .primary,
   .highlights,
-  .highlight,
-  .feature {
+  .highlight {
     animation: none !important;
   }
 
   .brand-full-logo g > *,
   .downloads .primary,
-  .downloads .primary svg,
-  .feature::before {
+  .downloads .primary svg {
     transition: none !important;
   }
 

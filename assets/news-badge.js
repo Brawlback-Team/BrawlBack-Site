@@ -1,7 +1,9 @@
 // "New" badges for news posts, tracked in localStorage.
 // To publish a post: set LATEST to its id, and add data-news-id="<id>" to its card and <body>.
 (() => {
-  // Disabled for now. Set to true to re-enable.
+  // Disabled for now, and not loaded by any page (it cost a request on every page for nothing).
+  // To re-enable: set this to true and add <script src=".../assets/news-badge.js" defer></script>
+  // after site.js in each page's <head>.
   const ENABLED = false;
   if (!ENABLED) return;
 

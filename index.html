@@ -14,7 +14,6 @@
     <link rel="stylesheet" href="styles.css" />
     {% include theme.html %}
     <script src="assets/site.js" defer></script>
-    <script src="assets/news-badge.js" defer></script>
     <script src="assets/hero-intro.js" defer></script>
   </head>
   <body>
@@ -59,12 +58,25 @@
       (async () => {
         // Use the latest release's files if they exist.
         const repo = "Brawlback-Team/brawlback-client";
+        const CACHE = "brawlback-latest-release"; // reused for 10 minutes per tab
         try {
-          const res = await fetch(`https://api.github.com/repos/${repo}/releases/latest`);
-          if (!res.ok) return;
-          const { tag_name, assets } = await res.json();
+          let latest = null;
+          try {
+            const cached = JSON.parse(sessionStorage.getItem(CACHE));
+            if (cached && Date.now() - cached.at < 10 * 60 * 1000) latest = cached;
+          } catch {}
+          if (!latest) {
+            const res = await fetch(`https://api.github.com/repos/${repo}/releases/latest`);
+            if (!res.ok) return;
+            const { tag_name, assets } = await res.json();
+            latest = { at: Date.now(), tag_name, names: assets.map(a => a.name) };
+            try {
+              sessionStorage.setItem(CACHE, JSON.stringify(latest));
+            } catch {}
+          }
+          const { tag_name } = latest;
           const version = tag_name.replace(/^v/, "");
-          const names = new Set(assets.map(a => a.name));
+          const names = new Set(latest.names);
     
           for (const os of ["windows", "macos", "linux"]) {
             const file = `Brawlback-${version}-${os}-x86_64-portable.zip`;
@@ -78,15 +90,25 @@
     </script>
       <script>
       // Cursor position for the download button glow (--gx/--gy, -1 to 1).
+      // Updated at most once per frame, from the latest pointer position.
       for (const button of document.querySelectorAll(".downloads .primary")) {
-        button.addEventListener("pointermove", (event) => {
+        let pointer = null;
+        let due = 0;
+        const update = () => {
+          due = 0;
+          if (!pointer) return;
           const box = button.getBoundingClientRect();
-          const x = event.clientX - box.left;
-          const y = event.clientY - box.top;
+          const x = pointer.clientX - box.left;
+          const y = pointer.clientY - box.top;
           button.style.setProperty("--gx", (x / box.width) * 2 - 1);
           button.style.setProperty("--gy", (y / box.height) * 2 - 1);
+        };
+        button.addEventListener("pointermove", (event) => {
+          pointer = { clientX: event.clientX, clientY: event.clientY };
+          due ||= requestAnimationFrame(update);
         });
         button.addEventListener("pointerleave", () => {
+          pointer = null;
           for (const prop of ["--gx", "--gy"]) button.style.removeProperty(prop);
         });
       }
@@ -117,8 +139,9 @@
       {% include footer.html %}
     </footer>
     <script>
-      // Clicker loader. Loads the game after the intro (or on the first logo click) and
-      // opens it after 5 logo clicks within 4 seconds.
+      // Clicker loader. Loads the game on the first logo click (so visitors who never play
+      // don't download it) and opens it after 5 logo clicks within 4 seconds, waiting for the
+      // download if it's still going.
       (() => {
         const logo = document.querySelector(".brand-full-logo");
         if (!logo) return;
@@ -155,11 +178,6 @@
           if (ready) window.brawlbackClickerOpen();
           else load().then(() => ready && window.brawlbackClickerOpen());
         });
-
-        const idle = () => (window.requestIdleCallback ? requestIdleCallback(load, { timeout: 2000 }) : load());
-        const later = () => setTimeout(idle, Math.max(0, 2200 - performance.now()));
-        if (document.readyState === "complete") later();
-        else addEventListener("load", later, { once: true });
       })();
     </script>
   </body>

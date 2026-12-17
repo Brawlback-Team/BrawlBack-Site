@@ -18,6 +18,11 @@ window.BRAWLBACK_CLICKER = (() => {
     ["The Patch Notes Discourse", "Someone types “P+ was better in the old version.” The shine gets clicked.", 4000, 6000000],
     ["Local Scene", "A whole weekly takes turns clicking the shine for you between sets.", 6500, 10000000],
     ["The Brawl Revival", "Rollback brought the whole scene back online. Every region, every player, every set, all clicking the shine at once.", 10000, 20000000],
+    // Late game (added with the 100M badge). Priced so they only pay off from about 18M FPS.
+    ["Grand Finals Crowd", "Ten thousand people on their feet, chanting at the shine. It hears them. It clicks.", 25000, 15e9],
+    ["Online Ranked Grind", "Queue, play, queue again. The ladder never ends, and neither do the clicks.", 120000, 90e9],
+    ["The Subspace Army", "Every Primid, every R.O.B., every Roturret, marching on the shine at once.", 600000, 600e9],
+    ["The Brawl Sequel Rumor", "Every year someone swears it's real. Every year the whole internet clicks the shine about it.", 3000000, 4e12],
   ].map(([name, desc, cps, base]) => ({ name, desc, cps, base }));
 
   // Tech: one-time upgrades. unlock: own [upgrade, count] or reach a base FPS.
@@ -50,8 +55,14 @@ window.BRAWLBACK_CLICKER = (() => {
     ["Top 8 at a major", "You're on the stream now. +15% production.", { prod: 0.15 }, { rate: 1500000 }],
     ["Frame data memorized", "Every move, every character, both versions of the game. +20% production.", { prod: 0.2 }, { rate: 5000000 }],
     ["Invitational invite", "Flights paid, no pools, just the best. +15% production.", { prod: 0.15 }, { rate: 15000000 }],
+    // Late game (added with the 100M badge)
+    ["Hype train", "The crowd pops so loud the stream audio clips. Worth it.", { building: 15 }, own(15)],
+    ["Placement matches", "Ten games to decide your fate. You won all ten.", { building: 16 }, own(16)],
+    ["The Great Maze", "Every door, every save point, every army, all at once.", { building: 17 }, own(17)],
+    ["Insider info", "A guy who knows a guy says it's real. The clicks are real, at least.", { building: 18 }, own(18)],
+    ["Sponsored", "A jersey with your tag on it. +20% production.", { prod: 0.2 }, { rate: 40000000 }],
   ];
-  const TECH_PRICES = { "Wired controller": 300, "Hard reads": 2000, "Stage control": 25000, "Watching VODs": 60000, "Input buffer": 1.5e6, "Labbing": 8e6, "Perfect shield": 6e7, "Matchup charts": 5e8, "Top 8 at a major": 2.5e10, "Frame data memorized": 1.2e12, "Invitational invite": 3.5e12 };
+  const TECH_PRICES = { "Wired controller": 300, "Hard reads": 2000, "Stage control": 25000, "Watching VODs": 60000, "Input buffer": 1.5e6, "Labbing": 8e6, "Perfect shield": 6e7, "Matchup charts": 5e8, "Top 8 at a major": 2.5e10, "Frame data memorized": 1.2e12, "Invitational invite": 3.5e12, "Sponsored": 5e13 };
 
   const GROWTH = 1.15; // +15% per copy
   const MILESTONES = [25, 50, 100]; // each milestone doubles that upgrade's output
@@ -106,11 +117,12 @@ window.BRAWLBACK_CLICKER = (() => {
     SHINE,
     BUFFS,
     WELCOME,
-    BADGE_CPS: 26000000, // base FPS, without buffs or stages
+    BADGE_CPS: 100000000, // base FPS, without buffs or stages (was 26M before the late-game update)
     MAX_CLICKS_PER_SEC: 10, // extra clicks are ignored
     CLICK_SHARE: 0.1, // 1 frame + 10% of base FPS per click
-    // Simulated hours to reach BADGE_CPS: ~135 idle, ~90 casual, ~60 heavy play.
-    BADGE_OPEN_HOURS: 135,
+    // Simulated hours to reach BADGE_CPS: ~585 idle, ~390 casual, ~260 heavy play.
+    // (26M took ~135 idle before the late-game update.)
+    BADGE_OPEN_HOURS: 585,
     boost,
     cost: (u, owned) => Math.ceil(u.base * GROWTH ** owned),
     // Base FPS from owned counts and tech. Excludes stages and buffs.

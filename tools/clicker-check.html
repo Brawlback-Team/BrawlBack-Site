@@ -17,6 +17,7 @@
       .verdict.unlikely { --v: oklch(85% 0.16 95); }
       .verdict.very-unlikely { --v: oklch(75% 0.17 55); }
       .verdict.impossible { --v: oklch(68% 0.2 25); }
+      .verdict.outdated { --v: oklch(75% 0.11 240); }
       .verdict strong { color: var(--v); font-size: var(--text-lg); }
       .verdict p, .verdict ul { margin: var(--space-3xs) 0 0; }
       .levels { display: grid; gap: var(--space-3xs); margin: 0; padding-left: 1.2em; }
@@ -40,7 +41,7 @@
             <li>Otherwise it works out the <em>least</em> time the game had to be open to afford every purchase, and adds warning points for things real players rarely do: having the game open most of every day, clicking very fast by hand for the whole run, and never taking a break of 4 hours or more.</li>
             <li><strong>Looks legit</strong> (green): no points. <strong>Plausible but unlikely</strong> (yellow): 1 or 2. <strong>Very unlikely</strong> (orange): 3 or more.</li>
           </ul>
-          <p>Reaching the badge takes about <span id="badge-hours"></span> hours with the game open when idling and ignoring the small shines: about 5 to 6 days nonstop, 3 weeks or so for most players. Clicking, catching shines and picking stages well brings it down to roughly 60 to 90 hours. Even green means possible, not proven, so use judgment.</p>
+          <p>Reaching the badge takes about <span id="badge-hours"></span> hours with the game open when idling and ignoring the small shines: about 24 days nonstop, a few months for most players. Clicking, catching shines and picking stages well brings it down to roughly 260 to 390 hours. Even green means possible, not proven, so use judgment.</p>
         </div>
       </main>
     </div>
@@ -186,6 +187,10 @@
         const owned = UPGRADES.map(() => 0);
         const has = TECH.map(() => false);
         let rate = 0, produced = 0, spent = 0, lastT = 0, reachedAt = null, unaffordable = 0;
+        // The badge was 26M FPS before the late-game update. A page left open from before then can
+        // still award it there, so such codes get their own verdict instead of "impossible".
+        const OLD_BADGE_CPS = 26000000;
+        let reachedOldAt = null;
         let bonusTotal = 0, bonusBank = 0, nextBonus = 0;
         let minOpen = 0; // minimum open time (ms)
         let clicksLeft = d.c || 0;
@@ -238,9 +243,12 @@
           lastT = t;
           times.push(t);
           if (reachedAt === null && rate >= BADGE_CPS) reachedAt = t;
+          if (reachedOldAt === null && rate >= OLD_BADGE_CPS) reachedOldAt = t;
         }
         if (unaffordable > 5) impossible.push(`…and ${fmt(unaffordable - 5)} more purchases they couldn't have afforded.`);
-        if (reachedAt === null) impossible.push(`Their purchases only add up to ${fmt(rate)} FPS, not ${fmt(BADGE_CPS)}.`);
+        const outdated = reachedAt === null && reachedOldAt !== null && elapsed + 60000 >= reachedOldAt;
+        if (outdated) warnings.push([0, `Reached the old badge (${fmt(OLD_BADGE_CPS)} FPS) on a page from before the update, with ${fmt(rate)} FPS. The badge is now ${fmt(BADGE_CPS)} FPS.`]);
+        else if (reachedAt === null) impossible.push(`Their purchases only add up to ${fmt(rate)} FPS, not ${fmt(BADGE_CPS)}.`);
         else if (elapsed + 60000 < reachedAt) impossible.push("Claims the badge before buying enough upgrades to reach it.");
 
         // Each catch needs open time.
@@ -277,7 +285,7 @@
         }
 
         const points = warnings.reduce((sum, [p]) => sum + p, 0);
-        const level = impossible.length ? "impossible" : points >= 3 ? "very-unlikely" : points >= 1 ? "unlikely" : "legit";
+        const level = impossible.length ? "impossible" : outdated ? "outdated" : points >= 3 ? "very-unlikely" : points >= 1 ? "unlikely" : "legit";
         return { level, impossible, warnings, elapsed, minOpen, openShare, purchases: log.length / 2, rate, caught, welcomes, switches, tech: has.filter(Boolean).length };
       }
 
@@ -286,6 +294,7 @@
         unlikely: ["Plausible but unlikely", "Could be a dedicated player. Worth a quick chat before granting."],
         "very-unlikely": ["Very unlikely", "Several things a real player rarely does, all at once. Ask questions before granting."],
         impossible: ["Impossible", "This timeline can't happen in the game. The save was edited."],
+        outdated: ["Old badge (before the update)", "Not a cheat, but not the badge anymore. Ask them to refresh the game (their save carries over), keep playing to the new threshold, and send a new code."],
       };
 
       function show(d, r) {
@@ -299,7 +308,7 @@
         add("p", `Started ${new Date(d.s).toLocaleString()} · reached the badge ${d.m ? new Date(d.m).toLocaleString() : "never"} · took ${(r.elapsed / 86400000).toFixed(1)} days`);
         add("p", `Game open at least ${hours(r.minOpen)} (${Math.round(r.openShare * 100)}% of the run) · ${fmt(r.purchases)} purchases · ${fmt(d.c)} hand clicks · ${fmt(r.rate)} FPS at the end`);
         add("p", `${fmt(r.caught)} small shines caught · ${fmt(r.welcomes)} welcome back bonuses · ${fmt(r.tech)} tech · ${fmt(r.switches)} stage switches`);
-        const items = r.impossible.length ? r.impossible : r.warnings.map(([p, text]) => `${text} (+${p})`);
+        const items = r.impossible.length ? r.impossible : r.warnings.map(([p, text]) => (p ? `${text} (+${p})` : text));
         if (items.length) {
           const ul = out.appendChild(document.createElement("ul"));
           items.forEach((text) => add("li", text, ul));

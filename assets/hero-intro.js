@@ -67,6 +67,26 @@
     }
   }
 
+  // The grid is stroked once into its own canvas, then copied through each wave's clip.
+  // Copying is far cheaper than stroking the whole path every frame, with the same pixels.
+  let gridLayer = null;
+  function buildGrid() {
+    gridLayer = document.createElement("canvas");
+    gridLayer.width = canvas.width;
+    gridLayer.height = canvas.height;
+    const g = gridLayer.getContext("2d");
+    g.setTransform(DPR, 0, 0, DPR, 0, 0);
+    g.strokeStyle = ACCENT;
+    g.lineWidth = 1;
+    g.stroke(grid);
+  }
+  // Call inside save()/restore(), after clipping.
+  function drawGrid(alpha) {
+    ctx.globalAlpha = alpha;
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.drawImage(gridLayer, 0, 0);
+  }
+
   const scan = document.createElement("canvas");
   scan.width = 1;
   scan.height = 3;
@@ -183,6 +203,8 @@
     if (t0 === null) {
       t0 = anim && anim.startTime !== null ? anim.startTime : now;
       last = now;
+      // Before the impact, while frames are light.
+      buildGrid();
     }
     const t = now - t0;
     const dt = Math.min((now - last) / 1000, 0.05);
@@ -202,10 +224,7 @@
       ctx.arc(hexAt.x, hexAt.y, R, 0, Math.PI * 2);
       ctx.arc(hexAt.x, hexAt.y, Math.max(R - band, 0), 0, Math.PI * 2, true);
       ctx.clip();
-      ctx.globalAlpha = 0.5 * (1 - wv);
-      ctx.strokeStyle = ACCENT;
-      ctx.lineWidth = 1;
-      ctx.stroke(grid);
+      drawGrid(0.5 * (1 - wv));
       ctx.restore();
     }
 
@@ -271,10 +290,7 @@
       ctx.arc(kx, ky, R, 0, Math.PI * 2);
       ctx.arc(kx, ky, Math.max(R - 60 - 90 * kw, 0), 0, Math.PI * 2, true);
       ctx.clip();
-      ctx.globalAlpha = 0.4 * (1 - kw);
-      ctx.strokeStyle = ACCENT;
-      ctx.lineWidth = 1;
-      ctx.stroke(grid);
+      drawGrid(0.4 * (1 - kw));
       ctx.restore();
     }
 
@@ -357,29 +373,28 @@
       ctx.restore();
     }
 
-    for (let i = noise.length - 1; i >= 0; i--) {
-      const n = noise[i];
+    // Noise and sparks drop finished items in place (no splice). Drawing order within each
+    // doesn't matter, since they're added with "lighter".
+    let keep = 0;
+    for (const n of noise) {
       n.age += dt;
-      if (n.age >= n.life) {
-        noise.splice(i, 1);
-        continue;
-      }
+      if (n.age >= n.life) continue;
+      noise[keep++] = n;
       if (n.age < 0) continue;
       ctx.globalAlpha = n.alpha;
       ctx.fillStyle = n.color;
       ctx.fillRect(n.x, n.y, n.w, n.h);
     }
+    noise.length = keep;
 
     ctx.lineCap = "round";
-    for (let i = sparks.length - 1; i >= 0; i--) {
-      const s = sparks[i];
+    const drag = Math.exp(-2.6 * dt);
+    keep = 0;
+    for (const s of sparks) {
       s.age += dt;
       const q = s.age / s.life;
-      if (q >= 1) {
-        sparks.splice(i, 1);
-        continue;
-      }
-      const drag = Math.exp(-2.6 * dt);
+      if (q >= 1) continue;
+      sparks[keep++] = s;
       s.vx *= drag;
       s.vy = s.vy * drag + s.gravity * dt;
       s.x += s.vx * dt;
@@ -392,6 +407,7 @@
       ctx.lineTo(s.x, s.y);
       ctx.stroke();
     }
+    sparks.length = keep;
     ctx.lineCap = "butt";
 
     ctx.globalCompositeOperation = "source-over";
@@ -404,7 +420,11 @@
     ctx.globalAlpha = 1;
 
     if (t < END) requestAnimationFrame(frame);
-    else canvas.remove();
+    else {
+      canvas.remove();
+      // Let go of the canvases' pixel memory now rather than at garbage collection.
+      canvas.width = canvas.height = gridLayer.width = gridLayer.height = 0;
+    }
   }
 
   (anim ? anim.ready : Promise.resolve()).then(() => requestAnimationFrame(frame));

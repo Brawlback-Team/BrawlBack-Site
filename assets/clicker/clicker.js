@@ -57,6 +57,7 @@
     flags: {},
     trophies: {},
     buyAmount: 1,
+    shopSeen: -1, // furthest shop item shown so far; shown items stay listed
     tech: [],
     stage: 0,
     lastStage: -1, // previous stage (Dave's Stupid Rule)
@@ -98,6 +99,15 @@
     rateCache = -1;
     hasCache = null;
   };
+  // The badge moved from 26M to 100M FPS. A badge time recorded below the current threshold is
+  // stale (its claim code would fail the checker), so drop it and let the player earn it again.
+  const clearStaleBadge = () => {
+    if (state.millionAt && cps() < BADGE_CPS) {
+      state.millionAt = null;
+      state.badgeSeen = false;
+    }
+  };
+  clearStaleBadge();
   const stage = () => STAGES[state.stage] || STAGES[0];
   const active = (b) => (state.buffs[b.id] || 0) > Date.now();
   const buffBoost = () => BUFFS.reduce((sum, b) => sum + (b.prod && active(b) ? b.prod : 0), 0);
@@ -137,7 +147,7 @@
     return unit ? `${(n / unit[0]).toFixed(3)} ${unit[2]}` : fmt(n);
   };
 
-  // Visual tiers by base FPS. Shift + P cycles them for testing.
+  // Visual tiers by base FPS. Shift + U I O P (held together) cycles them for testing.
   // fx: glow %, shadow px, pulse/beat, spin s, rings s, rays s, shake px, and on/off flags.
   const TIERS = [
     { at: 0, fx: { glow: 0, shadow: 28 } },
@@ -184,7 +194,7 @@
     ["badge", "Hall of Frame", `Reach ${fmt(BADGE_CPS)} FPS.`, () => cps() >= BADGE_CPS],
   ].map(([id, name, desc, test]) => ({ id, name, desc, test }));
 
-  // Testing (Shift + P): buy what a player would own at a tier. Marks the save as a test save.
+  // Testing (Shift + U I O P): buy what a player would own at a tier. Marks the save as a test save.
   function jumpToTier(n) {
     const count = UPGRADES.map(() => 0);
     const got = TECH.map(() => false);
@@ -435,7 +445,7 @@
     // force: redraw the shop and check trophies now.
     function render(force = false) {
       const base = cps();
-      // Shift + P tests don't count.
+      // Shift + U I O P tests don't count.
       if (!state.millionAt && !state.debug && base >= BADGE_CPS) {
         state.millionAt = Date.now();
         save();
@@ -495,7 +505,7 @@
 
     // Tech board: building ×2s on top, everything else below.
     // Tile states: owned, ready, short (can't afford) or locked.
-    const TECH_CODES = ["DE", "DI", "SN", "IC", "LU", "WO", "MA", "GA", "LC", "MW", "MK", "BV", "PN", "LS", "BR", "WC", "HR", "SC", "VO", "IB", "LB", "PS", "MC", "T8", "FD", "IN"];
+    const TECH_CODES = ["DE", "DI", "SN", "IC", "LU", "WO", "MA", "GA", "LC", "MW", "MK", "BV", "PN", "LS", "BR", "WC", "HR", "SC", "VO", "IB", "LB", "PS", "MC", "T8", "FD", "IN", "GF", "RK", "SS", "RU", "SP"];
     const tip = $(".clicker-tip");
     const techCards = new Map();
     let tipFor = null;
@@ -515,10 +525,11 @@
     const techDesc = (t) => t.desc + (t.building !== undefined ? ` ${UPGRADES[t.building].name} ×2.` : "");
     const unlockText = (t) =>
       t.unlock.own ? `Unlocks at ${t.unlock.own[1]} ${UPGRADES[t.unlock.own[0]].name}.` : `Unlocks at ${short(t.unlock.rate)} FPS.`;
-    function techStatus(t, state) {
-      if (state === "owned") return "Owned";
-      if (state === "ready") return `${short(t.cost)} frames · click to buy`;
-      if (state === "short") return `${short(t.cost)} frames · ${short(Math.max(t.cost - state.cheese, 0))} to go`;
+    // tileState, not state: that name is the save, which "to go" reads.
+    function techStatus(t, tileState) {
+      if (tileState === "owned") return "Owned";
+      if (tileState === "ready") return `${short(t.cost)} frames · click to buy`;
+      if (tileState === "short") return `${short(t.cost)} frames · ${short(Math.max(t.cost - state.cheese, 0))} to go`;
       return `${short(t.cost)} frames · ${unlockText(t)}`;
     }
     // Shared tooltip, positioned outside the board's clipping.
@@ -592,27 +603,30 @@
         amountShown = state.buyAmount;
         for (const button of hud.amounts) button.setAttribute("aria-pressed", String(Number(button.dataset.amount) === state.buyAmount));
       }
+      // Show what you own or can afford, plus the next item as a teaser. Once shown, an item
+      // stays listed, so spending frames never hides it again.
       let shownNext = false;
-      for (const item of items) {
+      items.forEach((item, index) => {
         const { u, li, button } = item;
         const have = owned(u);
         const first = costOf(u, have);
-        const visible = state.debug || have > 0 || state.cheese >= first || !shownNext;
+        const visible = state.debug || have > 0 || state.cheese >= first || index <= state.shopSeen || !shownNext;
         if (!(have > 0 || state.cheese >= first)) shownNext = true;
         setFlag(li, "hidden", !visible);
-        if (!visible) continue;
+        if (!visible) return;
+        if (index > state.shopSeen) state.shopSeen = index;
         const { n, total } = quote(u);
         const ready = state.cheese >= total;
         if (ready && button.disabled && started) replay(button, "is-ready");
         setFlag(button, "disabled", !ready);
         setText(item.owned, have ? `×${have}` : "");
         setText(item.cost, `${n > 1 ? `${n} for ` : ""}${short(total)} frames`);
-        setText(item.make, have ? `making ${rate(unitRate(items.indexOf(item), have))}/sec` : `+${rate(unitRate(items.indexOf(item), 1))}/sec each`);
+        setText(item.make, have ? `making ${rate(unitRate(index, have))}/sec` : `+${rate(unitRate(index, 1))}/sec each`);
         const target = MILESTONES.find((m) => have < m);
         const prev = MILESTONES.findLast((m) => have >= m) || 0;
         setFill(item.meter, target ? (have - prev) / (target - prev) : 1);
         setText(item.milestone, target ? `2× at ${target}` : `${boost(have)}× output`);
-      }
+      });
     }
 
     const buffList = $(".clicker-buffs");
@@ -962,6 +976,7 @@
             const loaded = checkSave(await unpack(box.value, "BBSAVE"));
             state = { ...fresh(), ...loaded, savedAt: Date.now() };
             ratesChanged();
+            clearStaleBadge();
             save();
             if (state.name) {
               overlay.classList.remove("needs-name");
@@ -1008,6 +1023,12 @@
       drawLatticeSoon();
       drawRays();
     }
+    // Redraw in the new colors when the theme changes (Shift + B, in site.js). The probe is
+    // display: none, so it skips the theme cross-fade and already has the new colors.
+    new MutationObserver(() => overlay && refreshColors()).observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ["data-theme"],
+    });
 
     // Falling frame tiles. Pre-rendered per color change and stamped.
     const FRAME_LABELS = ["F1", "F4", "F7", "F12", "F23", "+3", "+8", "-4", "-12"];
@@ -1486,6 +1507,7 @@
       flags: obj(d.flags),
       trophies: obj(d.trophies),
       buyAmount: [0, 1, 10].includes(d.buyAmount) ? d.buyAmount : 1,
+      shopSeen: Number.isInteger(d.shopSeen) && d.shopSeen >= -1 && d.shopSeen < UPGRADES.length ? d.shopSeen : -1,
       tech: Array.isArray(d.tech) ? [...new Set(d.tech.filter((id) => Number.isInteger(id) && TECH[id]))] : [],
       stage: Number.isInteger(d.stage) && STAGES[d.stage] ? d.stage : 0,
       lastStage: Number.isInteger(d.lastStage) && STAGES[d.lastStage] ? d.lastStage : -1,
@@ -1525,6 +1547,13 @@
       <li>To start over, press <strong>Shift + [</strong> while the game is open. You'll be asked to confirm first. This deletes your save in this browser for good, so export a backup if you ever want it back.</li>
     </ul>`;
 
+  // Keys held for the tier-jump test combo (see onKey). Released keys leave the set; a lost
+  // window drops them all, since their keyup never arrives.
+  const CHEAT_KEYS = ["U", "I", "O", "P"];
+  const cheatHeld = new Set();
+  addEventListener("keyup", (event) => cheatHeld.delete(event.key.toUpperCase()));
+  addEventListener("blur", () => cheatHeld.clear());
+
   function onKey(event) {
     const openPanel = overlay?.querySelector(".clicker-panel:not([hidden])");
     if (event.key === "Escape") {
@@ -1533,9 +1562,15 @@
       return;
     }
     if (/^(INPUT|TEXTAREA)$/.test(event.target.tagName)) return;
-    // Testing: Shift + P jumps to the next tier and unlocks the whole shop.
-    if (event.shiftKey && event.key.toUpperCase() === "P") {
-      jumpToTier((tierFor(cps()) + 1) % TIERS.length);
+    // Testing: Shift + U, I, O and P held together jump to the next tier and unlock the whole
+    // shop. Fires once per press, on the key that completes the set.
+    const key = event.key.toUpperCase();
+    if (CHEAT_KEYS.includes(key)) {
+      const fresh = !cheatHeld.has(key);
+      cheatHeld.add(key);
+      if (fresh && event.shiftKey && CHEAT_KEYS.every((k) => cheatHeld.has(k))) {
+        jumpToTier((tierFor(cps()) + 1) % TIERS.length);
+      }
     }
     // Testing: Shift + O spawns a small shine. Marks the save as a test save.
     if (event.shiftKey && event.key.toUpperCase() === "O") {
