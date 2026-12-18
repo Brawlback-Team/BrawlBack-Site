@@ -1885,7 +1885,7 @@
       <li>Once you reach tier 2, you unlock <strong>stage counterpicks</strong>. Each one bends the rules, with pros and cons for each. You can switch every ${STAGE_COOLDOWN / 60} minutes. Dave's stupid rule applies.</li>
       <li>At ${short(BOARD.UNLOCK)} FPS, <strong>Break the Targets</strong> boards start coming up. Break every target before time runs out to win frames and earn <strong>medals</strong>, which multiply your production. Better medals mean less time on the clock, more targets, and eventually decoys you mustn't break.</li>
       <li>At ${short(SMASH_BALL.UNLOCK)} FPS, some small shines turn into a <strong>Smash Ball</strong>. It won't sit still and takes ${SMASH_BALL.HITS} hits to break, but breaking it gives ${SMASH.text.replace("You broke the Smash Ball. ", "")}</li>
-      <li>Come back after a day away and you get <strong>Welcome back</strong>: 2× production for 10 minutes.</li>
+      <li>Come back after a day away and you get <strong>Welcome back</strong>: 5× production for 10 minutes.</li>
     </ul>
     <h3>Save</h3>
     <ul>

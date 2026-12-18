@@ -24,6 +24,39 @@
         background: radial-gradient(ellipse 55% 38% at 50% 50%, color-mix(in oklch, var(--color-accent) 13%, transparent), transparent 70%);
       }
       .stage .brand-full-logo { max-width: min(78vw, 1100px); }
+      /* This page only: no hit-stop on the K. Replaces the word-flash in styles.css with the
+         version from before the hold was added; the word shake starts with the K again. */
+      @keyframes word-flash {
+        0% {
+          opacity: 1;
+          fill: #fff;
+          transform: scale(1.14);
+          animation-timing-function: steps(1, jump-end);
+        }
+        14% {
+          opacity: 0.5;
+          transform: scale(1.04);
+          animation-timing-function: steps(1, jump-end);
+        }
+        22% {
+          opacity: 1;
+          fill: #fff;
+          transform: scale(1.06);
+          animation-timing-function: cubic-bezier(0.3, 0, 0.3, 1);
+        }
+        100% {
+          opacity: 1;
+          fill: currentColor;
+          transform: none;
+        }
+      }
+      .stage .landing > * {
+        animation:
+          hero-shake 340ms linear 380ms,
+          hero-jolt 160ms linear 500ms,
+          hero-jolt 160ms linear 590ms,
+          hero-shake-word 300ms linear 1204ms;
+      }
       .hint {
         position: fixed;
         bottom: 24px;

@@ -15,14 +15,20 @@
   const LIT = [...Array.from({ length: 8 }, (_, i) => 660 + i * 45 + 129), 1204];
   const CURRENT = 620;
   const K = 1204; // K holds lit
-  const HITSTOP = 120; // the CSS holds the word white-hot this long after the K
+  // How long the arcs crackle off the K. On the homepage this matches the CSS hit-stop (the word
+  // holds white-hot for 120ms). The hero-intro page has no hit-stop, so the arcs flash over the
+  // moving word for a shorter burst.
+  const HITSTOP = document.documentElement.dataset.fx === "full" ? 70 : 120;
   const END = 2000;
 
   const root = getComputedStyle(document.documentElement);
   const ACCENT = root.getPropertyValue("--color-accent").trim() || "#4fe3b8";
   const HOT = "#fff";
 
-  const DPR = Math.min(devicePixelRatio || 1, 2);
+  // The hero-intro page (data-fx="full") renders the fanciest version: sharper canvas, glowing
+  // arcs with afterglow and more forks, haloed pop sparks. The homepage skips all of it.
+  const FULL = document.documentElement.dataset.fx === "full";
+  const DPR = Math.min(devicePixelRatio || 1, FULL ? 3 : 2);
   const canvas = document.createElement("canvas");
   canvas.className = "hero-burst";
   canvas.setAttribute("aria-hidden", "true");
@@ -121,6 +127,7 @@
   const ARC_STEP = 33;
   let arcSet = -1;
   let arcs = [];
+  let ghosts = []; // full FX: earlier arc sets, fading out
   // A jagged line from a to b: each pass splits every segment and pushes its middle sideways.
   function bolt(ax, ay, bx, by, rough) {
     let pts = [[ax, ay], [bx, by]];
@@ -154,9 +161,10 @@
       const reach = tall * rand(1.2, 2.6);
       list.push(bolt(x, y, x + Math.cos(a) * reach, y + Math.sin(a) * reach, tall * 0.35));
     }
-    // Small forks
-    for (const pts of list.slice()) {
-      if (Math.random() < 0.45) {
+    // Small forks (more of them, and forks off forks, in full FX)
+    for (const pts of FULL ? list : list.slice()) {
+      if (FULL && list.length > 12) break;
+      if (Math.random() < (FULL ? 0.55 : 0.45)) {
         const [x, y] = pts[Math.floor(rand(pts.length * 0.3, pts.length * 0.7))];
         const a = rand(0, Math.PI * 2);
         const reach = tall * rand(0.25, 0.5);
@@ -164,6 +172,31 @@
       }
     }
     return list;
+  }
+
+  // Full FX arcs: soft accent strokes from wide to narrow build up a glow (with "lighter"), then
+  // a white core. Stacked strokes instead of shadowBlur, which stalls frames on big canvases.
+  // `scale` thins the lines, `alpha` fades them.
+  const ARC_LAYERS = [
+    [ACCENT, Math.max(8, 26 * k), 0.07],
+    [ACCENT, Math.max(6, 18 * k), 0.1],
+    [ACCENT, Math.max(4, 12 * k), 0.16],
+    [ACCENT, Math.max(3, 8 * k), 0.22],
+    [HOT, Math.max(2, 6 * k), 0.2],
+    [HOT, Math.max(1.2, 4 * k), 0.85],
+  ];
+  function strokeArcs(list, scale, alpha) {
+    const path = new Path2D();
+    for (const pts of list) {
+      path.moveTo(pts[0][0], pts[0][1]);
+      for (let i = 1; i < pts.length; i++) path.lineTo(pts[i][0], pts[i][1]);
+    }
+    for (const [color, width, a] of ARC_LAYERS) {
+      ctx.globalAlpha = a * alpha;
+      ctx.strokeStyle = color;
+      ctx.lineWidth = width * scale;
+      ctx.stroke(path);
+    }
   }
 
   function glitchBlocks(cx, cy, spreadX, spreadY, count) {
@@ -340,12 +373,16 @@
     if (hs >= 0 && hs < HITSTOP) {
       const set = Math.floor(hs / ARC_STEP);
       if (set !== arcSet) {
+        if (FULL && arcs.length) ghosts.push({ arcs, age: 0 });
         arcSet = set;
         arcs = makeArcs();
+        // Full FX: a crackle of pops at each bolt's far end
+        if (FULL) for (const pts of arcs) if (Math.random() < 0.4) spray(...pts[pts.length - 1], 2, 450, { gravity: 900, pops: 1 });
       }
       ctx.lineJoin = "round";
+      if (FULL) strokeArcs(arcs, 1, Math.random() < 0.15 ? 0.5 : 1);
       // Glow, then the white core, both scaled with the logo
-      for (const [color, width, alpha] of [[ACCENT, Math.max(4, 16 * k), 0.45], [HOT, Math.max(1.5, 5 * k), 1]]) {
+      else for (const [color, width, alpha] of [[ACCENT, Math.max(4, 16 * k), 0.45], [HOT, Math.max(1.5, 5 * k), 1]]) {
         ctx.globalAlpha = alpha * (Math.random() < 0.15 ? 0.5 : 1);
         ctx.strokeStyle = color;
         ctx.lineWidth = width;
@@ -356,6 +393,24 @@
         }
         ctx.stroke();
       }
+      ctx.lineJoin = "miter";
+    }
+    // Full FX: earlier arc sets linger as a fading afterglow, past the hit-stop too
+    if (FULL && hs >= HITSTOP && arcs.length) {
+      ghosts.push({ arcs, age: 0 });
+      arcs = [];
+    }
+    if (FULL && ghosts.length) {
+      ctx.lineJoin = "round";
+      let keepG = 0;
+      for (const g of ghosts) {
+        g.age += dt;
+        const q = g.age / 0.1;
+        if (q >= 1) continue;
+        ghosts[keepG++] = g;
+        strokeArcs(g.arcs, 0.7, (1 - q) ** 2 * 0.35);
+      }
+      ghosts.length = keepG;
       ctx.lineJoin = "miter";
     }
 
@@ -483,6 +538,14 @@
         // Blinking dot: off every other step
         if ((Math.floor(s.age / s.blink) + s.phase) % 2) continue;
         const r = s.width * (1.1 - q * 0.5);
+        if (FULL) {
+          // Soft accent halo behind the dot
+          ctx.globalAlpha = 0.35 * (1 - q);
+          ctx.fillStyle = ACCENT;
+          ctx.beginPath();
+          ctx.arc(s.x, s.y, r * 4, 0, Math.PI * 2);
+          ctx.fill();
+        }
         ctx.globalAlpha = 1 - q * 0.6;
         ctx.fillStyle = HOT;
         ctx.fillRect(s.x - r, s.y - r, r * 2, r * 2);
