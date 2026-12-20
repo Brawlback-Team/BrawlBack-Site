@@ -40,10 +40,12 @@
       // Boot-in entrance: staggers .boot-line, .boot-section and .boot-card on body.boot-in
       // pages (styles.css). The changelog sets its own for releases it adds later.
       if (document.body.classList.contains("boot-in")) {
+        // FAQ entries step further apart (and run longer) so they visibly come in one at a time.
         let at = 220;
         for (const el of document.querySelectorAll(".boot-line, .boot-section, .boot-card")) {
-          el.style.setProperty("--boot", Math.min(at, 900));
-          at += el.classList.contains("boot-card") ? 55 : 90;
+          const faq = el.classList.contains("faq-item");
+          el.style.setProperty("--boot", Math.min(at, faq ? 2000 : 900));
+          at += faq ? 110 : el.classList.contains("boot-card") ? 55 : 90;
         }
       }
 

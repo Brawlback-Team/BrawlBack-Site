@@ -19,12 +19,14 @@ window.BRAWLBACK_CLICKER = (() => {
     ["Meta Knight Ban Discussion", "Every reply in the thread is a click on the shine. Ongoing since 2008.", 2500, 3000000],
     ["The Patch Notes Discourse", "Someone types “P+ was better in the old version.” The shine gets clicked.", 4000, 6000000],
     ["Local Scene", "A whole weekly takes turns clicking the shine for you between sets.", 6500, 10000000],
-    ["The Brawl Revival", "Rollback brought the whole scene back online. Every region, every player, every set, all clicking the shine at once.", 10000, 20000000],
+    // Name and description swapped with Coney's Fanbase in the 1B update (stats stayed put;
+    // clicker.js moves old saves' counts across).
+    ["Coney's Fanbase", "Coney goes live and chat floods in. Every sub, every follow, every emote spammed in chat is a click on the shine.", 10000, 20000000],
     // Late game (added with the 100M badge). Prices cut from 15e9 / 90e9 / 600e9 (and the
     // Subspace Army's output from 600k) when the Sequel Rumor was retired, so the first one
     // comes around 5 hours in.
     ["Grand Finals Crowd", "Ten thousand people on their feet, chanting at the shine. It hears them. It clicks.", 25000, 300e6],
-    ["Coney's Fanbase", "Coney goes live and chat floods in. Every sub, every follow, every emote spammed in chat is a click on the shine.", 120000, 5e9],
+    ["The Brawl Revival", "Rollback brought the whole scene back online. Every region, every player, every set, all clicking the shine at once.", 120000, 5e9],
     ["The Subspace Army", "Every Primid, every R.O.B., every Roturret, marching on the shine at once.", 450000, 80e9, 600000],
     // Retired. Kept so old saves and claim codes that bought it still read.
     ["The Brawl Sequel Rumor", "Every year someone swears it's real. Every year the whole internet clicks the shine about it.", 3000000, 4e12, true],
@@ -59,7 +61,7 @@ window.BRAWLBACK_CLICKER = (() => {
     ["The ban vote", "Results inconclusive. Recount scheduled. Thread reopened.", { building: 11 }, own(11)],
     ["Leaked changelog", "Nobody knows where it came from. Everyone has a take.", { building: 12 }, own(12)],
     ["Bracket runs on time", "Unprecedented. Historians are baffled.", { building: 13 }, own(13)],
-    ["Zero frame delay", "Your inputs arrive before you make them.", { building: 14 }, own(14)],
+    ["Raid incoming", "Stream's over and Coney sends the whole chat your way. They brought their clicking fingers.", { building: 14 }, own(14)], // flavor swapped with tech 27, with its building
     ["Wired controller", "Wireless? At a tournament? Clicks get +5% of your FPS.", { click: 0.05 }, { rate: 2 }],
     ["Hard reads", "You saw it coming. Small shines stay 5 seconds longer.", { shineLife: 5 }, { rate: 20 }],
     ["Stage control", "Hold center and everything comes to you. Small shines come 25% more often.", { shineRate: 0.25 }, { rate: 200 }],
@@ -73,7 +75,7 @@ window.BRAWLBACK_CLICKER = (() => {
     ["Invitational invite", "Flights paid, no pools, just the best. +15% production.", { prod: 0.15 }, { rate: 15000000 }],
     // Late game (added with the 100M badge)
     ["Hype train", "The crowd pops so loud the stream audio clips. Worth it.", { building: 15 }, own(15)],
-    ["Raid incoming", "Stream's over and Coney sends the whole chat your way. They brought their clicking fingers.", { building: 16 }, own(16)],
+    ["Zero frame delay", "Your inputs arrive before you make them.", { building: 16 }, own(16)],
     ["The Great Maze", "Every door, every save point, every army, all at once.", { building: 17 }, own(17)],
     ["Insider info", "A guy who knows a guy says it's real. The clicks are real, at least.", { building: 18, retired: true }, own(18)], // retired with its upgrade
     ["Sponsored", "A jersey with your tag on it. +20% production.", { prod: 0.2 }, { rate: 40000000 }],
@@ -99,21 +101,23 @@ window.BRAWLBACK_CLICKER = (() => {
   // play (the timer runs like the small shines'), waits ACCEPT seconds to be played, then all the
   // targets (and decoys) for your medal appear at once. Break every target within TIME seconds,
   // minus STEP per medal, down to TIME_MIN; breaking a decoy fails the board. A clear pays
-  // PRIZE_SECS of base production.
-  const BOARD = { UNLOCK: 500000, FIRST: 90, MIN: 600, MAX: 900, ACCEPT: 30, TIME: 9.5, STEP: 0.5, TIME_MIN: 5, PRIZE_SECS: 120 };
+  // PRIZE_SECS of base production (120 before the 1B badge).
+  const BOARD = { UNLOCK: 500000, FIRST: 90, MIN: 600, MAX: 900, ACCEPT: 30, TIME: 9.5, STEP: 0.5, TIME_MIN: 5, PRIZE_SECS: 300 };
   // Medals: clears needed, the production multiplier each gives, and the board at that medal.
   // Like stages and buffs, the multiplier isn't base FPS, so the badge still takes upgrades and tech.
+  // Multipliers were 1.03 to 1.4 before the 1B badge. Only ever raise them: the claim checker
+  // uses today's as the upper bound for every page.
   const MEDALS = [
     { clears: 0, name: "No medal", mult: 1, targets: 10, decoys: 0 },
-    { clears: 1, name: "Rookie", mult: 1.03, targets: 10, decoys: 0 },
-    { clears: 5, name: "Bronze", mult: 1.06, targets: 10, decoys: 0 },
-    { clears: 10, name: "Silver", mult: 1.09, targets: 10, decoys: 0 },
-    { clears: 18, name: "Gold", mult: 1.12, targets: 10, decoys: 0 },
-    { clears: 28, name: "Platinum", mult: 1.16, targets: 12, decoys: 0 },
-    { clears: 42, name: "Diamond", mult: 1.2, targets: 12, decoys: 0 },
-    { clears: 60, name: "Master", mult: 1.25, targets: 14, decoys: 2 },
-    { clears: 82, name: "Grandmaster", mult: 1.3, targets: 14, decoys: 3 },
-    { clears: 110, name: "Target Smash legend", mult: 1.4, targets: 15, decoys: 4 },
+    { clears: 1, name: "Rookie", mult: 1.05, targets: 10, decoys: 0 },
+    { clears: 5, name: "Bronze", mult: 1.1, targets: 10, decoys: 0 },
+    { clears: 10, name: "Silver", mult: 1.15, targets: 10, decoys: 0 },
+    { clears: 18, name: "Gold", mult: 1.25, targets: 10, decoys: 0 },
+    { clears: 28, name: "Platinum", mult: 1.35, targets: 12, decoys: 0 },
+    { clears: 42, name: "Diamond", mult: 1.5, targets: 12, decoys: 0 },
+    { clears: 60, name: "Master", mult: 1.65, targets: 14, decoys: 2 },
+    { clears: 82, name: "Grandmaster", mult: 1.8, targets: 14, decoys: 3 },
+    { clears: 110, name: "Target Smash legend", mult: 2, targets: 15, decoys: 4 },
   ];
   const medalRank = (clears) => MEDALS.findLastIndex((m) => clears >= m.clears);
 
@@ -121,7 +125,8 @@ window.BRAWLBACK_CLICKER = (() => {
   // min(bank × frames, secs × production) + 25. Production buffs stack.
   const BUFFS = [
     { id: 0, name: "Final Smash", text: "3× production for 60 seconds.", weight: 40, prod: 2, secs: 60 },
-    { id: 1, name: "Frame Dump", text: "Free frames.", weight: 35, dump: true, bank: 0.1, secs: 300 },
+    // Frame Dump was bank 0.1, secs 300 before the 1B badge. Only ever raise dumps (checker bound).
+    { id: 1, name: "Frame Dump", text: "Free frames.", weight: 35, dump: true, bank: 0.2, secs: 900 },
     { id: 2, name: "Frame Perfect", text: "Clicks are worth 10× for 15 seconds.", weight: 15, click: 9, secs: 15 },
     { id: 3, name: "Tripped", text: "You tripped and landed on 90 seconds' worth of frames.", weight: 10, dump: true, bank: Infinity, secs: 90 },
     { id: 4, name: "Welcome back", text: "5× production for 10 minutes.", weight: 0, prod: 4, secs: 600, every: 20 * 3600 },
@@ -171,8 +176,8 @@ window.BRAWLBACK_CLICKER = (() => {
     WELCOME,
     SMASH,
     SMASH_BALL,
-    BADGE_CPS: 200000000, // base FPS, without buffs or stages
-    OLD_BADGES: [26000000, 100000000], // earlier thresholds, for the checker's "old badge" verdict
+    BADGE_CPS: 1000000000, // base FPS, without buffs or stages
+    OLD_BADGES: [26000000, 100000000, 200000000], // earlier thresholds, for the checker's "old badge" verdict
     BOARD,
     BOARD_BASE: 200, // event id for a board: BOARD_BASE + 1 cleared, + 0 failed
     MEDALS,
@@ -180,9 +185,10 @@ window.BRAWLBACK_CLICKER = (() => {
     medalMult: (clears) => MEDALS[medalRank(clears)].mult,
     MAX_CLICKS_PER_SEC: 10, // extra clicks are ignored
     CLICK_SHARE: 0.1, // 1 frame + 10% of base FPS per click
-    // Simulated hours to reach BADGE_CPS: ~180 idle; ~100 to 140 with shines, clicking and target
-    // clears. Longest stretch with nothing new to unlock: ~29 h idle, ~14 h active.
-    BADGE_OPEN_HOURS: 180,
+    // Simulated hours to reach BADGE_CPS (1B): ~460 idle; ~160 to 230 with shines, clicking and
+    // target clears. Nothing new unlocks past ~200M FPS, so the last stretch is pure grind.
+    // (At 200M it was ~180 idle, ~100 to 140 active.)
+    BADGE_OPEN_HOURS: 460,
     boost,
     cost: (u, owned) => Math.ceil(u.base * GROWTH ** owned),
     // Base FPS from owned counts and tech. Excludes stages, buffs and medals. most: use the

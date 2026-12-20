@@ -6,8 +6,16 @@
   initial-value: 0%;
 }
 
-/* Turquoise to gold blend at the top tiers */
+/* Gold blended into the effect color: builds to 100M, then fades as the rainbow takes over */
 @property --fx-gold {
+  syntax: "<percentage>";
+  inherits: true;
+  initial-value: 0%;
+}
+
+/* Pale cream lifted into the middle of that blend (most at half gold, set by applyFx), so
+   turquoise brightens and warms into gold instead of passing through olive */
+@property --fx-cream {
   syntax: "<percentage>";
   inherits: true;
   initial-value: 0%;
@@ -90,12 +98,20 @@ html:has(> body.clicker-open) {
   gap: var(--space-md) var(--space-lg);
   padding: var(--space-sm) max(16px, var(--column-left)) var(--space-lg);
   isolation: isolate;
-  /* Effect color: accent, turning gold at the top tiers */
-  --gold: oklch(86% 0.15 88);
-  --fx-color: color-mix(in oklch, var(--gold) var(--fx-gold), var(--color-accent));
+  /* Effect color: accent, building to a deep gold by 100M, then handing over to the rainbow.
+     The game's UI (shop, tech, buttons) keeps the plain accent. Small shines are a pastel
+     sky blue. */
+  --gold: oklch(85% 0.1 84);
+  /* The deep, saturated gold the shine and its effects build up to by 100M */
+  --tier-gold: oklch(86% 0.16 98);
+  --sky: oklch(86% 0.075 228);
+  /* Blended in oklab (oklch swings through yellow-green), with cream lifted into the middle */
+  --cream: oklch(95% 0.045 88);
+  --fx-color: color-mix(in oklab, var(--cream) var(--fx-cream), color-mix(in oklab, var(--tier-gold) var(--fx-gold), var(--color-accent)));
   transition:
     --clicker-glow 800ms,
-    --fx-gold 1.6s;
+    --fx-gold 1.6s,
+    --fx-cream 1.6s;
   /* Touch: no double-tap zoom, text selection or long-press menu from fast tapping */
   touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
@@ -122,7 +138,7 @@ html:has(> body.clicker-open) {
   z-index: -1;
   inset: 0;
   background:
-    radial-gradient(circle at var(--sx, 28%) var(--sy, 50%), color-mix(in oklch, var(--fx-color) calc(5% + var(--clicker-glow, 0%) * 0.6), transparent), transparent 55%),
+    radial-gradient(circle at var(--sx, 28%) var(--sy, 50%), color-mix(in oklch, var(--fx-color) calc(5% + var(--clicker-glow, 0%) * 0.45), transparent), transparent 55%),
     radial-gradient(ellipse 70% 50% at 50% 0%, color-mix(in oklch, var(--color-accent) 6%, transparent), transparent 70%),
     color-mix(in oklch, var(--color-paper-2) 94%, transparent);
   animation: clicker-fade 500ms var(--ease-out);
@@ -159,7 +175,9 @@ html:has(> body.clicker-open) {
   color: var(--color-ink);
   font-family: var(--font-display);
   font-size: var(--text-2xl);
-  text-shadow: 0 0 calc(var(--clicker-glow) * 0.8) color-mix(in oklch, var(--fx-color) 60%, transparent);
+  text-shadow:
+    0 1px 3px rgb(0 0 0 / 0.55),
+    0 0 calc(var(--clicker-glow) * 0.8) color-mix(in oklch, var(--fx-color) 45%, transparent);
   transition: color 800ms;
 }
 
@@ -177,13 +195,13 @@ html:has(> body.clicker-open) {
   padding: 0;
   border: 0;
   background: none;
-  color: color-mix(in oklch, var(--gold) var(--fx-gold), var(--color-logo));
+  color: color-mix(in oklab, var(--cream) var(--fx-cream), color-mix(in oklab, var(--tier-gold) var(--fx-gold), var(--color-logo)));
   cursor: pointer;
   /* Taps only: never zooms or scrolls, however fast or with however many fingers */
   touch-action: none;
 }
 
-.clicker-shine svg {
+.clicker-shine > svg:not(.clicker-boosts) {
   display: block;
   width: min(14rem, 50vw);
   height: auto;
@@ -247,10 +265,10 @@ html:has(> body.clicker-open) {
 /* Mouse only, so a tapped card doesn't stay lifted on touch screens */
 @media (hover: hover) {
   .clicker-shop button:hover:not(:disabled) {
-    border-color: var(--fx-color);
+    border-color: color-mix(in oklch, var(--fx-color) 70%, var(--color-rule-2));
     box-shadow:
-      0 6px 26px -6px color-mix(in oklch, var(--fx-color) 55%, transparent),
-      0 0 0 3px color-mix(in oklch, var(--fx-color) 10%, transparent);
+      0 6px 22px -8px color-mix(in oklch, var(--fx-color) 30%, transparent),
+      0 0 0 2px color-mix(in oklch, var(--fx-color) 6%, transparent);
     translate: 0 -2px;
   }
 
@@ -416,8 +434,9 @@ html:has(> body.clicker-open) {
   font-size: var(--text-xs);
 }
 
-/* Shop */
+/* Shop: plain accent, untouched by the tier gold and the rainbow */
 .clicker-store {
+  --fx-color: var(--color-accent);
   display: grid;
   grid-template-rows: auto minmax(0, 1fr);
   gap: var(--space-xs);
@@ -505,22 +524,96 @@ html:has(> body.clicker-open) {
   font-size: var(--text-xs);
 }
 
-/* Zero-height anchor so the claim button doesn't move the shine */
+/* Production share by building: a stacked bar under the tier progress, and a key */
+.clicker-share {
+  display: grid;
+  width: min(36rem, 100%);
+  gap: var(--space-3xs);
+  margin-top: var(--space-sm);
+}
+
+.clicker-share[hidden] {
+  display: none;
+}
+
+/* A plain rectangular plate with flat, solid segments */
+.clicker-share-bar {
+  display: flex;
+  overflow: hidden;
+  height: 30px;
+  border: var(--rule-hair) solid var(--color-rule-2);
+  border-radius: var(--radius-input);
+  background: color-mix(in oklch, var(--color-paper-2) 90%, transparent);
+  box-shadow: 0 12px 28px -18px rgb(0 0 0 / 0.9);
+}
+
+.clicker-share-bar span {
+  flex: 0 0 0;
+  min-width: 3px;
+  background: var(--seg);
+  cursor: default;
+  transition:
+    flex-grow 500ms var(--ease-out),
+    filter var(--dur-hover, 160ms) var(--ease-out);
+}
+
+@media (hover: hover) {
+  .clicker-share-bar span:hover {
+    filter: brightness(1.12);
+  }
+}
+
+.clicker-share-bar span[hidden] {
+  display: none;
+}
+
+.clicker-share-key {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-3xs) var(--space-sm);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--color-muted);
+  font-size: var(--text-xs);
+}
+
+.clicker-share-key li {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4em;
+}
+
+.clicker-share-key li::before {
+  width: 0.62em;
+  aspect-ratio: 1 / 1.1547;
+  background: var(--seg);
+  clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%);
+  content: "";
+}
+
+.clicker-share-key b {
+  color: var(--color-ink);
+  font-family: var(--font-mono);
+  font-weight: 400;
+}
+
+/* Zero-height anchor so what hangs under the tier bar (production share, claim button)
+   doesn't move the shine */
 .clicker-claimanchor {
   position: relative;
   justify-self: stretch;
   height: 0;
 }
 
-.clicker-claimanchor .clicker-claim-button {
+.clicker-under {
   position: absolute;
   top: 0;
-  left: 50%;
-  translate: -50% 0;
-}
-
-.clicker-claimanchor .clicker-claim-button:hover {
-  translate: -50% -2px;
+  right: 0;
+  left: 0;
+  display: grid;
+  justify-items: center;
 }
 
 .clicker-claim-button[hidden] {
@@ -645,7 +738,7 @@ html:has(> body.clicker-open) {
 }
 
 .clicker-toast.trophy {
-  border-left-color: oklch(85% 0.16 95);
+  border-left-color: var(--gold);
 }
 
 .clicker-toast.is-leaving {
@@ -692,10 +785,10 @@ html:has(> body.clicker-open) {
   padding: 0;
   border: 0;
   background: none;
-  color: oklch(88% 0.16 95);
+  color: var(--sky);
   cursor: pointer;
   touch-action: none;
-  filter: drop-shadow(0 0 14px oklch(88% 0.16 95 / 0.8));
+  filter: drop-shadow(0 0 14px color-mix(in oklch, var(--sky) 75%, transparent));
   animation:
     clicker-mini-in 400ms var(--ease-out),
     clicker-mini-bob 1.6s ease-in-out infinite,
@@ -746,6 +839,12 @@ html:has(> body.clicker-open) {
   background: color-mix(in oklch, oklch(66% 0.21 25) 28%, transparent);
   transform: scaleX(0);
   transform-origin: left;
+}
+
+/* Between boards: clears toward the next medal, a quiet accent fill */
+.clicker-rank[data-mode="rank"] .clicker-rank-bar {
+  background: color-mix(in oklch, var(--color-accent) 16%, transparent);
+  transition: transform 600ms var(--ease-out);
 }
 
 .clicker-rank:is([data-mode="invite"], [data-mode="play"]) {
@@ -1127,7 +1226,8 @@ html:has(> body.clicker-open) {
 }
 
 .clicker-trophies li.is-got {
-  border: var(--rule-hair) solid oklch(85% 0.16 95);
+  border: var(--rule-hair) solid color-mix(in oklch, var(--gold) 70%, var(--color-rule-2));
+  background: color-mix(in oklch, var(--gold) 5%, transparent);
 }
 
 .clicker-trophies li:not(.is-got) strong {
@@ -1219,6 +1319,7 @@ html:has(> body.clicker-open) {
 .clicker-probe {
   display: none;
   border-top: 1px solid var(--color-ink);
+  outline-color: var(--sky);
   background-color: var(--gold);
   color: var(--fx-color);
   font-family: var(--font-mono);
@@ -1233,7 +1334,10 @@ html:has(> body.clicker-open) {
 .clicker-tier {
   min-height: 1.5em;
   color: var(--fx-color);
-  text-shadow: 0 0 12px color-mix(in oklch, var(--fx-color) 50%, transparent);
+  text-shadow:
+    0 0 6px var(--color-paper-2),
+    0 1px 2px rgb(0 0 0 / 0.7),
+    0 0 12px color-mix(in oklch, var(--fx-color) 35%, transparent);
   font-family: var(--font-mono);
   font-size: var(--text-xs);
   letter-spacing: 0.1em;
@@ -1303,16 +1407,72 @@ html:has(> body.clicker-open) {
   animation: clicker-glow-swell 2.4s ease-in-out infinite;
 }
 
+/* Rainbow (300M and up). One angle turns on the game root and everything in the rainbow reads
+   it, so all of it cycles in step. It spreads by tier (rb-1 to rb-4, set by applyFx):
+   1: the shine (hexagon, glow, rays, orbit)
+   2: + tier name, progress bar, backdrop glow, hex lattice, rings, vignette
+   3: + frame count, chips, falling tiles, sparks, tier banner
+   4: + the claim button
+   The UI (shop, tech, top bar, buttons, icons) stays out of it. Reduced motion and open
+   panels stop it turning. */
+/* Degrees, as a plain number: relative colors add it to h, which is a number there */
+@property --rb-turn {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 0;
+}
+
+@keyframes clicker-rb-turn {
+  to {
+    --rb-turn: 360;
+  }
+}
+
+.clicker.fx-rainbow {
+  animation: clicker-rb-turn var(--fx-rainbow) linear infinite;
+}
+
+.clicker.is-paused {
+  animation-play-state: paused;
+}
+
+/* Canvases and the shine: hue-rotate (their colors are drawn in, not styled) */
+.clicker.rb-1 .clicker-shine,
+.clicker.rb-2 :is(.clicker-lattice-glow, .clicker-rings),
+.clicker.rb-3 :is(.clicker-rain, .clicker-sparks) {
+  filter: hue-rotate(calc(var(--rb-turn) * 1deg));
+}
+
+/* Styled colors: turn the effect color's hue on the elements in the rainbow */
+@supports (color: oklch(from red l c h)) {
+  .clicker.fx-rainbow {
+    --fx-rb: oklch(from var(--fx-color) l c calc(h + var(--rb-turn)));
+  }
+
+  .clicker.rb-2::before,
+  .clicker.rb-2::after,
+  .clicker.rb-2 :is(.clicker-tier, .clicker-progress),
+  .clicker.rb-3 :is(.clicker-count, .clicker-chips, .clicker-banner),
+  .clicker.rb-4 .clicker-claim-button {
+    --fx-color: var(--fx-rb);
+  }
+}
+
+/* Low power: no full-screen canvas filters */
+.clicker.is-lite :is(.clicker-lattice-glow, .clicker-rings, .clicker-rain, .clicker-sparks) {
+  filter: none;
+}
+
 /* Heartbeat and spin on the hexagon only, so the glow and rays don't rescale */
-.clicker.fx-pulse .clicker-shine svg {
+.clicker.fx-pulse .clicker-shine > svg:not(.clicker-boosts) {
   animation: clicker-pulse var(--fx-beat) ease-in-out infinite;
 }
 
-.clicker.fx-spin .clicker-shine svg {
+.clicker.fx-spin .clicker-shine > svg:not(.clicker-boosts) {
   animation: clicker-spin var(--fx-spin) linear infinite;
 }
 
-.clicker.fx-pulse.fx-spin .clicker-shine svg {
+.clicker.fx-pulse.fx-spin .clicker-shine > svg:not(.clicker-boosts) {
   animation:
     clicker-pulse var(--fx-beat) ease-in-out infinite,
     clicker-spin var(--fx-spin) linear infinite;
@@ -1367,7 +1527,9 @@ html:has(> body.clicker-open) {
 /* Grows upward from the bottom so nothing below moves */
 .clicker.fx-final .clicker-count {
   --count-scale: 1.35;
-  text-shadow: 0 0 28px color-mix(in oklch, var(--fx-color) 70%, transparent);
+  text-shadow:
+    0 1px 3px rgb(0 0 0 / 0.55),
+    0 0 28px color-mix(in oklch, var(--fx-color) 55%, transparent);
 }
 
 .clicker-count {
@@ -1376,8 +1538,9 @@ html:has(> body.clicker-open) {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .clicker,
   .clicker .clicker-shine,
-  .clicker .clicker-shine svg,
+  .clicker .clicker-shine > svg:not(.clicker-boosts),
   .clicker .clicker-rays,
   .clicker::after,
   .clicker :is(.clicker-count, .clicker-cps, .clicker-tier),
@@ -1622,6 +1785,10 @@ html:has(> body.clicker-open) {
   background: radial-gradient(circle at 50% 50%, color-mix(in oklch, var(--gold) 14%, transparent), transparent 75%);
 }
 
+.clicker-flash.is-sky {
+  background: radial-gradient(circle at 50% 50%, color-mix(in oklch, var(--sky) 14%, transparent), transparent 75%);
+}
+
 /* Tier banner */
 @keyframes clicker-banner {
   0% {
@@ -1739,6 +1906,8 @@ html:has(> body.clicker-open) {
   .clicker-techtile,
   .clicker-glow,
   .clicker-shop button,
+  .clicker-feed li,
+  .clicker-boosts polygon,
   .clicker-count.is-bump,
   .clicker-panel,
   .clicker-panel-box {
@@ -1802,7 +1971,7 @@ html:has(> body.clicker-open) {
 }
 
 .clicker-tech-count {
-  color: var(--gold);
+  color: var(--color-accent);
 }
 
 /* Plate behind the row to hide the lattice */
@@ -1811,7 +1980,7 @@ html:has(> body.clicker-open) {
   justify-items: center;
   gap: 4px;
   padding: 6px 10px;
-  border: var(--rule-hair) solid color-mix(in oklch, var(--gold) 14%, var(--color-rule));
+  border: var(--rule-hair) solid var(--color-rule-2);
   border-radius: var(--radius-input);
   background: color-mix(in oklch, var(--color-paper-2) 88%, transparent);
 }
@@ -1829,7 +1998,7 @@ html:has(> body.clicker-open) {
 /* Tiles. States: locked, short (can't afford), ready, owned. */
 .clicker-techtile {
   --cut: 6px;
-  --edge: color-mix(in oklch, var(--gold) 28%, var(--color-rule-2));
+  --edge: var(--color-rule-2);
   --fill: var(--color-paper-3);
   --ink: var(--color-muted);
   position: relative;
@@ -1889,8 +2058,8 @@ html:has(> body.clicker-open) {
 }
 
 .clicker-techtile[data-state="owned"] {
-  --edge: var(--gold);
-  --fill: var(--gold);
+  --edge: var(--color-accent);
+  --fill: color-mix(in oklch, var(--color-accent) 78%, var(--color-paper-3));
   --ink: var(--color-accent-ink);
 }
 
@@ -1912,7 +2081,8 @@ html:has(> body.clicker-open) {
 }
 
 .clicker-tech li:has([data-state="owned"])::after {
-  opacity: 0.45;
+  background: radial-gradient(closest-side, color-mix(in oklch, var(--color-accent) 40%, transparent), transparent);
+  opacity: 0.35;
 }
 
 @keyframes clicker-ready-pulse {
@@ -1942,7 +2112,7 @@ html:has(> body.clicker-open) {
   width: max-content;
   max-width: 16rem;
   padding: var(--space-2xs) var(--space-xs);
-  border: var(--rule-hair) solid color-mix(in oklch, var(--gold) 40%, var(--color-rule-2));
+  border: var(--rule-hair) solid var(--color-rule-2);
   border-radius: var(--radius-input);
   background: var(--color-paper-3);
   box-shadow: 0 10px 30px rgb(0 0 0 / 0.45);
@@ -1978,9 +2148,12 @@ html:has(> body.clicker-open) {
   font-family: var(--font-mono);
 }
 
-.clicker-tip-status.is-ready,
-.clicker-tip-status.is-owned {
+.clicker-tip-status.is-ready {
   color: var(--gold);
+}
+
+.clicker-tip-status.is-owned {
+  color: var(--color-accent);
 }
 
 
@@ -2013,8 +2186,8 @@ html:has(> body.clicker-open) {
 }
 
 .clicker-stage:hover {
-  border-color: var(--fx-color);
-  box-shadow: 0 0 16px color-mix(in oklch, var(--fx-color) 35%, transparent);
+  border-color: color-mix(in oklch, var(--fx-color) 75%, var(--color-rule-2));
+  box-shadow: 0 0 12px color-mix(in oklch, var(--fx-color) 18%, transparent);
 }
 
 .clicker-stage-label {
@@ -2082,6 +2255,700 @@ html:has(> body.clicker-open) {
   cursor: default;
 }
 
+/* ---------- Game chrome ----------
+   Frames the existing layout like a game HUD: a plated top bar with icon buttons, a framed
+   shop, segmented progress, and dialogs with a title strip. Nothing here moves anything. */
+
+/* Shared plate: dark glass with a faint accent edge along the top */
+.clicker-bar,
+.clicker-store,
+.clicker-panel-box {
+  --plate-edge: color-mix(in oklch, var(--color-accent) 22%, var(--color-rule-2));
+}
+
+/* Same height as the old unplated bar, so the tech row above the count still clears it */
+.clicker-bar {
+  padding: calc(var(--space-3xs) + 1px) var(--space-xs) calc(var(--space-3xs) + 1px) var(--space-sm);
+  border: var(--rule-hair) solid var(--color-rule-2);
+  border-top-color: var(--plate-edge);
+  border-radius: var(--radius-input);
+  background:
+    linear-gradient(180deg, color-mix(in oklch, var(--color-accent) 6%, transparent), transparent 70%),
+    color-mix(in oklch, var(--color-paper-3) 82%, transparent);
+  box-shadow: 0 10px 30px -18px rgb(0 0 0 / 0.8);
+}
+
+.clicker-title {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2xs);
+  letter-spacing: -0.01em;
+}
+
+.clicker-nav {
+  gap: var(--space-3xs);
+}
+
+.clicker-nav button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4em;
+  padding: var(--space-3xs) var(--space-xs);
+  border-color: color-mix(in oklch, var(--color-rule-2) 70%, transparent);
+  background: color-mix(in oklch, var(--color-paper-2) 70%, transparent);
+  color: var(--color-ink-2);
+  transition:
+    border-color var(--dur-hover, 160ms) var(--ease-out),
+    color var(--dur-hover, 160ms) var(--ease-out),
+    box-shadow var(--dur-hover, 160ms) var(--ease-out);
+}
+
+.clicker-nav button:hover,
+.clicker-nav button:focus-visible {
+  border-color: color-mix(in oklch, var(--color-accent) 70%, var(--color-rule-2));
+  color: var(--color-ink);
+  box-shadow: 0 0 12px -4px color-mix(in oklch, var(--color-accent) 30%, transparent);
+}
+
+.clicker-nav .clicker-close {
+  align-self: stretch;
+  border-color: transparent;
+  background: none;
+  color: var(--color-muted);
+}
+
+.clicker-icon {
+  flex: none;
+  width: 1em;
+  height: 1em;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  color: var(--color-accent);
+}
+
+.clicker-trophy-count {
+  padding: 0 0.4em;
+  border-radius: 99px;
+  background: color-mix(in oklch, var(--color-accent) 14%, transparent);
+  line-height: 1.5;
+}
+
+/* Shop: a framed panel with a title strip */
+.clicker-store {
+  padding: var(--space-xs) var(--space-xs) var(--space-xs) var(--space-sm);
+  border: var(--rule-hair) solid var(--color-rule-2);
+  border-top-color: var(--plate-edge);
+  border-radius: var(--radius-input);
+  background:
+    linear-gradient(180deg, color-mix(in oklch, var(--color-accent) 5%, transparent), transparent 6rem),
+    color-mix(in oklch, var(--color-paper-2) 70%, transparent);
+  box-shadow: 0 18px 40px -24px rgb(0 0 0 / 0.9);
+}
+
+.clicker-store-head {
+  padding-bottom: var(--space-2xs);
+  border-bottom: var(--rule-hair) solid color-mix(in oklch, var(--color-rule-2) 60%, transparent);
+}
+
+.clicker-store-head h2 {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2xs);
+}
+
+.clicker-store-head h2::before,
+.clicker-panel-box h2::before {
+  width: 0.7rem;
+  aspect-ratio: 1 / 1.1547;
+  background: var(--color-accent);
+  clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%);
+  content: "";
+}
+
+/* Owned count as a small chip */
+.clicker-owned {
+  padding: 0 0.45em;
+  border: var(--rule-hair) solid var(--color-rule-2);
+  border-radius: 99px;
+  background: color-mix(in oklch, var(--color-paper-2) 70%, transparent);
+  font-size: var(--text-xs);
+  line-height: 1.6;
+}
+
+.clicker-owned:empty {
+  display: none;
+}
+
+/* Tier progress: a soft glow on the fill */
+.clicker-progress .clicker-meter > span {
+  box-shadow: 0 0 12px color-mix(in oklch, var(--fx-color) 50%, transparent);
+}
+
+/* Chips under the numbers */
+.clicker-stage {
+  background:
+    linear-gradient(180deg, color-mix(in oklch, var(--color-accent) 6%, transparent), transparent),
+    color-mix(in oklch, var(--color-paper-3) 85%, transparent);
+  box-shadow: 0 6px 18px -10px rgb(0 0 0 / 0.8);
+}
+
+/* Dialogs: a title strip with an accent bar on top */
+.clicker-panel {
+  background:
+    radial-gradient(ellipse at 50% 40%, color-mix(in oklch, var(--color-paper-2) 70%, transparent), color-mix(in oklch, var(--color-paper) 92%, transparent));
+  backdrop-filter: blur(3px);
+}
+
+.clicker-panel-box {
+  padding-top: 0;
+  border-top-color: var(--plate-edge);
+}
+
+.clicker-panel-box::before {
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  height: 3px;
+  margin: 0 calc(-1 * var(--space-lg));
+  background: linear-gradient(90deg, transparent, var(--color-accent) 20% 80%, transparent);
+  box-shadow: 0 0 16px var(--color-accent);
+  content: "";
+}
+
+.clicker-panel-box h2 {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+  padding: var(--space-sm) 0 var(--space-xs);
+  border-bottom: var(--rule-hair) solid color-mix(in oklch, var(--color-rule-2) 60%, transparent);
+}
+
+.clicker-panel-actions button {
+  padding: var(--space-3xs) var(--space-md);
+  transition:
+    box-shadow var(--dur-hover, 160ms) var(--ease-out),
+    translate var(--dur-hover, 160ms) var(--ease-out);
+}
+
+.clicker-panel-actions button:hover {
+  box-shadow: 0 0 12px -4px color-mix(in oklch, var(--color-accent) 35%, transparent);
+  translate: 0 -1px;
+}
+
+/* Toasts: a faint wash of their edge color */
+.clicker-toast {
+  background:
+    linear-gradient(90deg, color-mix(in oklch, var(--color-accent) 8%, transparent), transparent 60%),
+    var(--color-paper-3);
+}
+
+.clicker-toast.trophy {
+  background:
+    linear-gradient(90deg, color-mix(in oklch, var(--gold) 9%, transparent), transparent 60%),
+    var(--color-paper-3);
+}
+
+.clicker-toast.board {
+  background:
+    linear-gradient(90deg, oklch(66% 0.21 25 / 0.1), transparent 60%),
+    var(--color-paper-3);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .clicker-panel-actions button:hover {
+    translate: none;
+  }
+}
+
+/* Desktop: the tech row hangs above the count and the production share below the tier bar,
+   both outside the flow so the shine doesn't move. Reserve their room so centering the column
+   keeps them on screen. */
+@media (min-width: 720px) {
+  .clicker-main {
+    padding-block: 4.5rem 4.75rem;
+  }
+}
+
+/* Short windows: a smaller shine, then no key under the production bar */
+@media (min-width: 720px) and (max-height: 860px) {
+  .clicker-shine {
+    margin-block: var(--space-xs);
+  }
+
+  .clicker-shine > svg:not(.clicker-boosts) {
+    width: min(10.5rem, 50vw);
+  }
+
+  .clicker-orbit span {
+    transform: rotate(var(--angle)) translateX(7.75rem) rotate(calc(-1 * var(--angle)));
+  }
+}
+
+@media (min-width: 720px) and (max-height: 800px) {
+  .clicker-shine > svg:not(.clicker-boosts) {
+    width: min(8.5rem, 50vw);
+  }
+
+  .clicker-orbit span {
+    transform: rotate(var(--angle)) translateX(6.5rem) rotate(calc(-1 * var(--angle)));
+  }
+}
+
+@media (min-width: 720px) and (max-height: 740px) {
+  .clicker-main {
+    padding-bottom: 2.75rem;
+  }
+
+  .clicker-share-key {
+    display: none;
+  }
+}
+
+/* Very short windows: just the bar under the tier bar, and a little less room around */
+@media (min-width: 720px) and (max-height: 660px) {
+  .clicker-main {
+    gap: 0.35rem;
+    padding-block: 4.25rem 2.5rem;
+  }
+
+  .clicker-share {
+    margin-top: var(--space-2xs);
+  }
+
+  .clicker-buffs {
+    min-height: 1.5rem;
+  }
+}
+
+/* Event log: its own column left of everything on wide windows, framed like the shop. The
+   game grows by its width and stays centered. From 1360px, so the middle keeps the width it
+   had before; narrower windows don't show it and the toasts take over there. */
+.clicker-main {
+  position: relative;
+}
+
+.clicker-feed {
+  display: none;
+}
+
+@media (min-width: 1360px) {
+  .clicker {
+    grid-template-columns: 11rem minmax(0, 1fr) minmax(0, 26rem);
+    /* The game is 1600px wide here (narrower windows fill the width), centered, with 3rem
+       gutters around the middle */
+    column-gap: 3rem;
+    padding-inline: max(16px, calc((100vw - 1600px) / 2));
+  }
+
+  .clicker-feed {
+    display: grid;
+    grid-column: 1;
+    grid-row: 2;
+    grid-template-rows: auto minmax(0, 1fr);
+    gap: var(--space-xs);
+    min-height: 0;
+    padding: var(--space-xs);
+    border: var(--rule-hair) solid var(--color-rule-2);
+    border-top-color: color-mix(in oklch, var(--color-accent) 22%, var(--color-rule-2));
+    border-radius: var(--radius-input);
+    background:
+      linear-gradient(180deg, color-mix(in oklch, var(--color-accent) 5%, transparent), transparent 6rem),
+      color-mix(in oklch, var(--color-paper-2) 70%, transparent);
+    box-shadow: 0 18px 40px -24px rgb(0 0 0 / 0.9);
+    text-align: left;
+    animation: clicker-fade 600ms var(--ease-out) 300ms backwards;
+  }
+}
+
+.clicker-feed-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2xs);
+  margin: 0;
+  padding-bottom: var(--space-2xs);
+  border-bottom: var(--rule-hair) solid color-mix(in oklch, var(--color-rule-2) 60%, transparent);
+  color: var(--color-ink);
+  font-family: var(--font-display);
+  font-size: var(--text-lg);
+  font-weight: 400;
+}
+
+/* Scrolls back through the last 100 entries (kept in the save) */
+.clicker-feed ol {
+  display: grid;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  align-content: start;
+  gap: 3px;
+  min-height: 0;
+  margin: 0 calc(-1 * var(--space-2xs)) 0 0;
+  padding: 0 var(--space-2xs) 0 0;
+  list-style: none;
+  scrollbar-color: var(--color-rule-2) transparent;
+  scrollbar-width: thin;
+}
+
+.clicker-feed li {
+  display: grid;
+  padding: 0.3rem 0.5rem;
+  border: var(--rule-hair) solid color-mix(in oklch, var(--color-rule-2) 70%, transparent);
+  border-left: 4px solid var(--color-accent);
+  border-radius: 0;
+  background:
+    linear-gradient(90deg, color-mix(in oklch, var(--color-accent) 6%, transparent), transparent 70%),
+    var(--color-paper-3);
+  font-size: var(--text-xs);
+  line-height: 1.35;
+}
+
+.clicker-feed li.is-new {
+  animation: clicker-toast-in 300ms var(--ease-out);
+}
+
+.clicker-feed li strong {
+  color: var(--color-ink);
+  font-weight: 600;
+}
+
+.clicker-feed li span {
+  color: var(--color-muted);
+}
+
+.clicker-feed li span:empty {
+  display: none;
+}
+
+.clicker-feed li.buy {
+  border-left-color: var(--color-rule-2);
+  background: var(--color-paper-3);
+}
+
+.clicker-feed li:is(.trophy, .milestone) {
+  border-left-color: var(--gold);
+}
+
+.clicker-feed li.buff {
+  border-left-color: var(--sky);
+}
+
+.clicker-feed li.board {
+  border-left-color: oklch(66% 0.21 25);
+}
+
+.clicker-feed li.tier {
+  border-left-color: var(--fx-color);
+}
+
+/* Boost countdowns: a faint gold hexagon per running boost, shrinking in toward the shine as
+   it runs out (scaled by the script). The box is twice the shine's width, so the hexagon
+   (radius 48 of 100) meets the shine's outline at scale 0.6. */
+.clicker-boosts {
+  position: absolute;
+  z-index: -1;
+  top: 50%;
+  left: 50%;
+  width: 200%;
+  aspect-ratio: 1;
+  overflow: visible;
+  translate: -50% -50%;
+  pointer-events: none;
+}
+
+.clicker-boosts polygon {
+  fill: none;
+  stroke: color-mix(in oklch, var(--gold) 45%, transparent);
+  stroke-width: 1.5px;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+  transform-box: fill-box;
+  transform-origin: center;
+  transition: scale 300ms linear;
+  animation: clicker-fade 400ms var(--ease-out);
+}
+
+/* Panels: capped height, with the title and buttons fixed and only the body scrolling, and an
+   × in the top right corner */
+.clicker-panel-box {
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
+  max-height: min(40rem, 82%);
+  overflow: hidden;
+}
+
+.clicker-panel-body {
+  min-height: 0;
+  margin-right: calc(-1 * var(--space-xs));
+  padding-right: var(--space-xs);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-color: var(--color-rule-2) transparent;
+  scrollbar-width: thin;
+}
+
+.clicker-panel-box h2 {
+  padding-right: 2.5rem;
+}
+
+.clicker-panel-x {
+  position: absolute;
+  z-index: 2;
+  top: var(--space-xs);
+  right: var(--space-xs);
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  padding: 0;
+  border: var(--rule-hair) solid transparent;
+  border-radius: var(--radius-input);
+  background: none;
+  color: var(--color-muted);
+  font: inherit;
+  font-size: var(--text-xl);
+  line-height: 1;
+  cursor: pointer;
+  transition:
+    border-color var(--dur-hover, 160ms) var(--ease-out),
+    color var(--dur-hover, 160ms) var(--ease-out);
+}
+
+.clicker-panel-x:hover,
+.clicker-panel-x:focus-visible {
+  border-color: color-mix(in oklch, var(--color-accent) 60%, var(--color-rule-2));
+  color: var(--color-ink);
+}
+
+/* ---------- HUD touches, from the site's look ----------
+   Light-rule header underlines (turquoise to white, as on the site's section rules) and the
+   site's flicker as the frames switch on. */
+.clicker-bar,
+.clicker-store,
+.clicker-feed {
+  position: relative;
+}
+
+.clicker-store-head,
+.clicker-feed-head {
+  border-bottom: var(--rule-hair) solid;
+  border-image: linear-gradient(90deg, color-mix(in oklch, var(--color-accent) 75%, transparent), color-mix(in oklch, #fff 30%, transparent) 45%, transparent 85%) 1;
+}
+
+/* Opening: each frame traces itself like the site's cards and the dialogs (boot-card and
+   boot-trace in styles.css), then its contents fade in. Staggered by --open. */
+.clicker-bar {
+  --open: 200ms;
+}
+
+.clicker-feed {
+  --open: 320ms;
+}
+
+.clicker-tech {
+  --open: 380ms;
+  position: relative;
+}
+
+.clicker-store {
+  --open: 440ms;
+}
+
+.clicker-bar,
+.clicker-feed,
+.clicker-store,
+.clicker-tech {
+  animation: boot-card 520ms linear var(--open) backwards;
+}
+
+.clicker-bar::after,
+.clicker-feed::after,
+.clicker-store::after,
+.clicker-tech::after {
+  position: absolute;
+  z-index: 3;
+  inset: 0;
+  background:
+    linear-gradient(90deg, var(--color-accent), #fff) top left / 100% 1px no-repeat,
+    linear-gradient(180deg, var(--color-accent), #fff) top left / 1px 100% no-repeat,
+    linear-gradient(180deg, var(--color-accent), #fff) top right / 1px 100% no-repeat,
+    linear-gradient(90deg, var(--color-accent), #fff) bottom left / 100% 1px no-repeat;
+  filter: drop-shadow(0 0 3px var(--color-accent));
+  opacity: 0;
+  pointer-events: none;
+  content: "";
+  animation: boot-trace 440ms linear calc(var(--open) + 40ms) backwards;
+}
+
+.clicker-bar > *,
+.clicker-feed > *,
+.clicker-store > *,
+.clicker-tech > * {
+  animation: clicker-fade 300ms var(--ease-out) calc(var(--open) + 330ms) backwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .clicker-bar,
+  .clicker-feed,
+  .clicker-store,
+  .clicker-tech,
+  .clicker-bar::after,
+  .clicker-feed::after,
+  .clicker-store::after,
+  .clicker-tech::after,
+  .clicker-bar > *,
+  .clicker-feed > *,
+  .clicker-store > *,
+  .clicker-tech > * {
+    animation: none;
+  }
+}
+
+/* Top bar buttons in the site's mono HUD type */
+.clicker-nav button:not(.clicker-close) {
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+/* Shop cards: the site's light sweep runs along the top edge on hover */
+.clicker-shop button::before {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+  height: 1px;
+  background: linear-gradient(90deg, var(--color-accent), #fff 60%, transparent);
+  box-shadow: 0 0 8px var(--color-accent);
+  opacity: 0;
+  transform-origin: left;
+  pointer-events: none;
+  content: "";
+}
+
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .clicker-shop button:hover:not(:disabled)::before {
+    animation: boot-sweep 520ms var(--ease-out);
+  }
+}
+
+/* Faint scanlines inside the log and shop panels */
+.clicker-store,
+.clicker-feed {
+  isolation: isolate;
+}
+
+.clicker-store::before,
+.clicker-feed::before {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background: repeating-linear-gradient(0deg, rgb(255 255 255 / 0.022) 0 1px, transparent 1px 3px);
+  pointer-events: none;
+  content: "";
+}
+
+/* Log entries: a mono time stamp beside the title */
+.clicker-feed li {
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: var(--space-2xs);
+}
+
+.clicker-feed li span {
+  grid-column: 1 / -1;
+}
+
+.clicker-feed li time {
+  align-self: baseline;
+  color: color-mix(in oklch, var(--color-muted) 80%, transparent);
+  font-family: var(--font-mono);
+  font-size: 0.625rem;
+  letter-spacing: 0.04em;
+}
+
+/* Big moments get the site's glitch tear (nav-tear in styles.css, as on the navbar logo):
+   the shine on a tier up, and the name on tier-up, medal and badge banners */
+/* On the hexagon only: tearing the whole shine clipped its rays and glow into a box. Listed
+   with the pulse and spin so those keep running through it. */
+.clicker-shine.is-tear > svg:not(.clicker-boosts) {
+  animation: nav-tear 300ms linear;
+}
+
+.clicker.fx-pulse .clicker-shine.is-tear > svg:not(.clicker-boosts) {
+  animation:
+    clicker-pulse var(--fx-beat) ease-in-out infinite,
+    nav-tear 300ms linear;
+}
+
+.clicker.fx-spin .clicker-shine.is-tear > svg:not(.clicker-boosts) {
+  animation:
+    clicker-spin var(--fx-spin) linear infinite,
+    nav-tear 300ms linear;
+}
+
+.clicker.fx-pulse.fx-spin .clicker-shine.is-tear > svg:not(.clicker-boosts) {
+  animation:
+    clicker-pulse var(--fx-beat) ease-in-out infinite,
+    clicker-spin var(--fx-spin) linear infinite,
+    nav-tear 300ms linear;
+}
+
+.clicker-banner.is-tear strong {
+  /* Room around the text so the tear's clipping clears its glow (no box edges) */
+  margin: -0.6em -1em;
+  padding: 0.6em 1em;
+  animation: nav-tear 340ms linear 120ms;
+}
+
+/* Dialogs open like the site's cards: the frame traces itself (boot-trace), then the
+   contents flicker on */
+.clicker-panel:not([hidden]) .clicker-panel-box {
+  animation: boot-card 420ms linear;
+}
+
+.clicker-panel-box::after {
+  position: absolute;
+  z-index: 3;
+  inset: 0;
+  background:
+    linear-gradient(90deg, var(--color-accent), #fff) top left / 100% 1px no-repeat,
+    linear-gradient(180deg, var(--color-accent), #fff) top left / 1px 100% no-repeat,
+    linear-gradient(180deg, var(--color-accent), #fff) top right / 1px 100% no-repeat,
+    linear-gradient(90deg, var(--color-accent), #fff) bottom left / 100% 1px no-repeat;
+  filter: drop-shadow(0 0 3px var(--color-accent));
+  opacity: 0;
+  pointer-events: none;
+  content: "";
+}
+
+.clicker-panel:not([hidden]) .clicker-panel-box::after {
+  animation: boot-trace 360ms linear;
+}
+
+.clicker-panel:not([hidden]) .clicker-panel-box > :not(.clicker-panel-x) {
+  animation: flicker-on 260ms linear 180ms backwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .clicker-banner.is-tear strong,
+  .clicker-panel:not([hidden]) .clicker-panel-box,
+  .clicker-panel:not([hidden]) .clicker-panel-box::after,
+  .clicker-panel:not([hidden]) .clicker-panel-box > * {
+    animation: none;
+  }
+}
+
+/* Readability over the shine's glow: a dark halo behind the small text near it */
+.clicker-cps,
+.clicker-next,
+.clicker-share-key,
+.clicker-stage {
+  text-shadow:
+    0 0 6px var(--color-paper-2),
+    0 1px 2px rgb(0 0 0 / 0.75);
+}
+
 /* ---------- Phones ---------- */
 /* Shine on the left with the numbers beside it, the tech board under them, and the shop
    filling the rest of the screen. */
@@ -2146,7 +3013,7 @@ html:has(> body.clicker-open) {
   }
 
   /* Big enough to tap without looking, small enough to leave room for the shop */
-  .clicker-shine svg {
+  .clicker-shine > svg:not(.clicker-boosts) {
     width: clamp(6.5rem, min(36vw, 19dvh), 10rem);
   }
 
@@ -2234,7 +3101,7 @@ html:has(> body.clicker-open) {
   }
 
   .clicker-techrow,
-  .clicker-claimanchor .clicker-claim-button {
+  .clicker-under {
     position: static;
     translate: none;
   }
@@ -2248,9 +3115,11 @@ html:has(> body.clicker-open) {
     margin-top: var(--space-2xs);
   }
 
-  .clicker-claimanchor .clicker-claim-button:hover {
-    translate: 0;
+  /* Production share: in the flow here, so keep it short (the key names the buildings) */
+  .clicker-share {
+    margin-top: var(--space-2xs);
   }
+
 
   .clicker-techtile {
     --cut: 4px;
@@ -2304,7 +3173,37 @@ html:has(> body.clicker-open) {
   }
 
   .clicker-panel-box {
-    padding: var(--space-sm) var(--space-md);
+    padding: 0 var(--space-md) var(--space-sm);
+  }
+
+  .clicker-panel-box::before {
+    margin-inline: calc(-1 * var(--space-md));
+  }
+
+  .clicker-bar {
+    padding: var(--space-3xs) var(--space-2xs) var(--space-3xs) var(--space-xs);
+  }
+
+  /* One row of flat buttons: the bordered ones don't fit across a phone */
+  .clicker-nav button {
+    gap: 0.3em;
+    padding: 0 var(--space-3xs);
+    border-color: transparent;
+    background: none;
+  }
+
+  .clicker-trophy-count {
+    padding: 0 0.3em;
+  }
+
+  .clicker-store {
+    padding: var(--space-2xs);
+  }
+}
+
+@media (max-width: 359px) {
+  .clicker-nav .clicker-icon {
+    display: none;
   }
 }
 
