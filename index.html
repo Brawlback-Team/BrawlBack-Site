@@ -139,9 +139,9 @@
       {% include footer.html %}
     </footer>
     <script>
-      // Clicker loader. Loads the game on the first logo click (so visitors who never play
-      // don't download it) and opens it after 5 logo clicks within 4 seconds, waiting for the
-      // download if it's still going.
+      // Clicker loader. Loads the game on the second logo click within 4 seconds (so visitors
+      // who never play, or click the logo once, don't download it) and opens it after 5 logo
+      // clicks within 4 seconds, waiting for the download if it's still going.
       (() => {
         const logo = document.querySelector(".brand-full-logo");
         if (!logo) return;
@@ -160,7 +160,7 @@
         };
         // Bump when anything in assets/clicker changes, so browsers skip their cached copy. Keep
         // tools/clicker-check.html's clicker-data.js version the same.
-        const V = "?v=33";
+        const V = "?v=34";
         const load = () => (loading ||= (() => {
           const css = document.createElement("link");
           css.rel = "stylesheet";
@@ -173,9 +173,9 @@
 
         let clicks = [];
         logo.addEventListener("click", () => {
-          load();
           const now = performance.now();
           clicks = clicks.filter((t) => now - t < 4000).concat(now);
+          if (clicks.length >= 2) load();
           if (clicks.length < 5) return;
           clicks = [];
           if (ready) window.brawlbackClickerOpen();
