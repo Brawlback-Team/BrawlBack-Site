@@ -1765,9 +1765,13 @@
         ctx.setTransform(cos, sin, -sin, cos, p.x * DPR, y * DPR);
         ctx.drawImage(sprite, -p.size / 2, -p.size / 2, p.size, p.size);
       } else if (p.kind === "ring") {
-        const e = easeOut(k);
-        const scale = shineAt.r * (0.8 + (p.size - 0.8) * e) * DPR;
-        ctx.globalAlpha = 0.9 * (1 - k);
+        // Far rings (from Halfway to the Hall) run on until they're past every corner of the
+        // screen, fading only a little on the way
+        const corner = Math.hypot(Math.max(shineAt.x, box.width - shineAt.x), Math.max(shineAt.y, box.height - shineAt.y));
+        const size = p.far ? corner / (0.866 * shineAt.r) + 0.2 : p.size;
+        const e = p.far ? 1 - (1 - k) ** 2 : easeOut(k);
+        const scale = shineAt.r * (0.8 + (size - 0.8) * e) * DPR;
+        ctx.globalAlpha = p.far ? 0.9 * (1 - 0.6 * k) : 0.9 * (1 - k);
         ctx.strokeStyle = p.color;
         ctx.lineWidth = 3 / (scale / DPR);
         ctx.setTransform(scale, 0, 0, scale, shineAt.x * DPR, shineAt.y * DPR);
@@ -1865,9 +1869,9 @@
       }
     }
 
-    function ring(size = 2.2) {
+    function ring(size = 2.2, far = false) {
       if (reduceMotion) return;
-      ringLayer.add({ kind: "ring", size, color: colors.fx, age: 0, life: 0.9 });
+      ringLayer.add({ kind: "ring", size, far, color: colors.fx, age: 0, life: far ? 2.8 : 0.9 });
     }
 
     // Shine position, measured only on layout changes.
@@ -1923,10 +1927,12 @@
           })
         );
       }
-      st.setProperty("--clicker-glow", `${fx.glow}%`);
+      // Late tiers' glow is eased off past 13% so the tint doesn't wash out the UI
+      const glow = fx.glow <= 13 ? fx.glow : 13 + (fx.glow - 13) * 0.6;
+      st.setProperty("--clicker-glow", `${glow}%`);
       st.setProperty("--fx-shadow", `${fx.shadow}px`);
       // Capped so the glow behind the shine doesn't wash out the text over it
-      st.setProperty("--fx-shadow-mix", `${Math.min(22 + fx.glow * 1.05, 70)}%`);
+      st.setProperty("--fx-shadow-mix", `${Math.min(22 + glow * 1.05, 55)}%`);
       st.setProperty("--fx-pulse", fx.pulse || 1);
       st.setProperty("--fx-beat", `${fx.beat || 1}s`);
       st.setProperty("--fx-spin", `${fx.spin || 1}s`);
@@ -1948,9 +1954,9 @@
       last = now;
       const playing = !overlay.classList.contains("needs-name");
       const fx = TIERS[tier]?.fx;
-      if (!reduceMotion && !document.hidden && panel.hidden && fx?.rings && (ringDue += dt) >= fx.rings) {
+      if (!reduceMotion && !document.hidden && panel.hidden && fx?.rings && (ringDue += dt) >= fx.rings * (fx.final ? 1.65 : (fx.spread || 0) >= 2 ? 3.3 : 1)) {
         ringDue = 0;
-        ring();
+        ring(2.2, (fx.spread || 0) >= 2);
       }
       const earned = cps() * prodMult() * dt;
       state.cheese += earned;
