@@ -74,9 +74,27 @@
     fails: 0,
     best: 0, // fastest clear (ms), 0 for none yet
     nextBoard: BOARD.FIRST, // seconds of play after boards unlock until the next one
+    feed: [], // event log, newest first: { t: title, x: text, k: kind, at, key/n for merged buys }
+    names: 2, // building-name version (see SWAPPED)
   });
   // Renamed buildings (saves store counts by name)
   const RENAMED = { "Rollback Server": "The Brawl Revival", "Online Ranked Grind": "Coney's Fanbase" };
+  // Buildings that traded names (stats stayed put). Saves from before the swap (names < 2) store
+  // counts under the old names, so trade their counts too. Runs after RENAMED, which maps older
+  // names to the pre-swap ones.
+  const SWAPPED = [["The Brawl Revival", "Coney's Fanbase"]]; // 1B update
+  function migrateNames(save) {
+    const owned = renamed(save.owned || {});
+    if (save.names >= 2) return { ...save, owned };
+    for (const [a, b] of SWAPPED) {
+      const [x, y] = [owned[a], owned[b]];
+      delete owned[a];
+      delete owned[b];
+      if (y) owned[a] = y;
+      if (x) owned[b] = x;
+    }
+    return { ...save, owned, names: 2 };
+  }
   function renamed(ownedByName) {
     const out = { ...ownedByName };
     for (const [from, to] of Object.entries(RENAMED)) {
@@ -91,7 +109,7 @@
   try {
     const saved = JSON.parse(localStorage.getItem(KEY));
     // Pre-v2 saves are test saves; start over.
-    if (saved?.v === VERSION) state = { ...state, ...saved, owned: renamed(saved.owned) };
+    if (saved?.v === VERSION) state = { ...state, ...migrateNames(saved) };
   } catch {}
   const save = () => {
     state.savedAt = Date.now();
@@ -115,7 +133,7 @@
     rateCache = -1;
     hasCache = null;
   };
-  // The badge moved from 26M to 100M to 200M FPS. A badge time recorded below the current threshold is
+  // The badge moved from 26M to 100M to 200M to 1B FPS. A badge time recorded below the current threshold is
   // stale (its claim code would fail the checker), so drop it and let the player earn it again.
   const clearStaleBadge = () => {
     if (state.millionAt && cps() < BADGE_CPS) {
@@ -168,23 +186,41 @@
   // fx: glow %, shadow px, pulse/beat, spin s, rings s, rays s, shake px, and on/off flags.
   const TIERS = [
     { at: 0, fx: { glow: 0, shadow: 28 } },
-    { at: 2, name: "Warming up", rain: 0.5, fx: { glow: 4, shadow: 36, pulse: 1.02, beat: 2.4 } },
-    { at: 20, name: "On fire", rain: 2, fx: { glow: 8, shadow: 44, pulse: 1.04, beat: 1.8 } },
-    { at: 200, name: "Unstoppable", rain: 5, fx: { glow: 12, shadow: 52, pulse: 1.06, beat: 1.4 } },
-    { at: 2000, name: "Top tier", rain: 10, fx: { glow: 16, shadow: 60, pulse: 1.07, beat: 1.2, spin: 14 } },
-    { at: 15000, name: "Meta Knight levels of broken", rain: 18, fx: { glow: 20, shadow: 68, pulse: 1.08, beat: 1, spin: 10, hot: 1 } },
-    { at: 50000, name: "Banned at most locals", rain: 26, fx: { glow: 24, shadow: 76, pulse: 1.09, beat: 0.85, spin: 7, hot: 1, rings: 3 } },
-    { at: 150000, name: "Tournament legal? Debatable", rain: 34, fx: { glow: 28, shadow: 84, pulse: 1.1, beat: 0.7, spin: 5, hot: 1, rings: 2.2, rays: 24 } },
-    { at: 500000, name: "Patch notes material", rain: 42, fx: { glow: 32, shadow: 92, pulse: 1.11, beat: 0.6, spin: 3.5, hot: 1, rings: 1.6, rays: 16, vignette: 1 } },
-    { at: 3000000, name: "Grand finals energy", rain: 50, fx: { glow: 36, shadow: 100, pulse: 1.12, beat: 0.5, spin: 2.5, hot: 1, rings: 1.1, rays: 11, vignette: 1, shake: 1 } },
-    { at: 10000000, name: "Eight-figure framerate", rain: 58, fx: { glow: 40, shadow: 110, pulse: 1.13, beat: 0.42, spin: 1.8, hot: 1, rings: 0.8, rays: 8, vignette: 1, shake: 2, hue: 1 } },
-    { at: 20000000, name: "Touch grass", rain: 66, fx: { glow: 44, shadow: 120, pulse: 1.14, beat: 0.36, spin: 1.2, hot: 1, rings: 0.55, rays: 5, vignette: 1, shake: 3, hue: 1 } },
-    { at: 50000000, name: "Brawl was a perfect game", rain: 70, fx: { glow: 46, shadow: 126, pulse: 1.145, beat: 0.34, spin: 1.05, hot: 1, rings: 0.48, rays: 4.5, vignette: 1, shake: 3, hue: 1 } },
+    // Back-loaded: the early and middle tiers build gently and the heavy effects (rings, rays,
+    // vignette, shake) switch on later, so most of the game isn't spent at full intensity.
+    // From 100M up is unchanged.
+    { at: 2, name: "Warming up", rain: 0.5, fx: { glow: 3, shadow: 34, pulse: 1.015, beat: 2.6 } },
+    { at: 20, name: "On fire", rain: 1, fx: { glow: 5, shadow: 38, pulse: 1.025, beat: 2.2 } },
+    { at: 200, name: "Unstoppable", rain: 2, fx: { glow: 7, shadow: 42, pulse: 1.035, beat: 1.9 } },
+    { at: 2000, name: "Top tier", rain: 4, fx: { glow: 9, shadow: 46, pulse: 1.04, beat: 1.7, spin: 18 } },
+    { at: 15000, name: "Meta Knight levels of broken", rain: 6, fx: { glow: 11, shadow: 50, pulse: 1.05, beat: 1.5, spin: 14 } },
+    { at: 50000, name: "Banned at most locals", rain: 9, fx: { glow: 13, shadow: 55, pulse: 1.06, beat: 1.3, spin: 11, hot: 1 } },
+    { at: 150000, name: "Tournament legal? Debatable", rain: 12, fx: { glow: 16, shadow: 60, pulse: 1.07, beat: 1.15, spin: 8, hot: 1, rings: 3.5 } },
+    { at: 500000, name: "Patch notes material", rain: 16, fx: { glow: 19, shadow: 66, pulse: 1.08, beat: 1, spin: 6, hot: 1, rings: 2.6, rays: 22 } },
+    { at: 3000000, name: "Grand finals energy", rain: 22, fx: { glow: 23, shadow: 74, pulse: 1.09, beat: 0.85, spin: 4.5, hot: 1, rings: 1.9, rays: 15 } },
+    { at: 10000000, name: "Eight-figure framerate", rain: 30, fx: { glow: 28, shadow: 84, pulse: 1.1, beat: 0.7, spin: 3.2, hot: 1, rings: 1.35, rays: 10, vignette: 1, hue: 1 } },
+    { at: 20000000, name: "Touch grass", rain: 42, fx: { glow: 34, shadow: 98, pulse: 1.115, beat: 0.55, spin: 2.2, hot: 1, rings: 0.9, rays: 7, vignette: 1, shake: 1, hue: 1 } },
+    { at: 50000000, name: "Brawl was a perfect game", rain: 58, fx: { glow: 41, shadow: 115, pulse: 1.13, beat: 0.42, spin: 1.4, hot: 1, rings: 0.6, rays: 5.2, vignette: 1, shake: 2.2, hue: 1 } },
     { at: 100000000, name: "Nine-figure framerate", rain: 74, fx: { glow: 48, shadow: 132, pulse: 1.15, beat: 0.32, spin: 0.92, hot: 1, rings: 0.42, rays: 4, vignette: 1, shake: 3.5, hue: 1 } },
-    // Badge tier. Keep this gap the biggest.
-    { at: BADGE_CPS, name: "Hall of Frame", rain: 80, fx: { glow: 52, shadow: 140, pulse: 1.16, beat: 0.3, spin: 0.8, hot: 1, rings: 0.35, rays: 3, vignette: 1, shake: 4, hue: 1, final: 1 } },
+    // Late tiers (added with the 1B badge). Each steps the fx from 100M toward the badge. The
+    // gold peaks at 100M and fades as the rainbow takes over: rainbow is the seconds per cycle,
+    // spread how far it reaches (1 the shine, 2 the tier and backdrop, 3 the numbers and
+    // falling tiles, 4 the claim button; the UI stays out of it, see clicker.css).
+    { at: 300000000, name: "Netplay ready", rain: 75, fx: { glow: 49, shadow: 134, pulse: 1.152, beat: 0.315, spin: 0.89, hot: 1, rings: 0.4, rays: 3.75, vignette: 1, shake: 3.6, hue: 1, rainbow: 9, spread: 1 } },
+    { at: 500000000, name: "Halfway to the Hall", rain: 77, fx: { glow: 50, shadow: 136, pulse: 1.155, beat: 0.31, spin: 0.86, hot: 1, rings: 0.385, rays: 3.5, vignette: 1, shake: 3.75, hue: 1, rainbow: 6.5, spread: 2 } },
+    { at: 750000000, name: "Tripping on rainbows", rain: 78, fx: { glow: 51, shadow: 138, pulse: 1.158, beat: 0.305, spin: 0.83, hot: 1, rings: 0.37, rays: 3.25, vignette: 1, shake: 3.9, hue: 1, rainbow: 4.5, spread: 3 } },
+    // Badge tier. Keep this the biggest visual step (the final flag).
+    { at: BADGE_CPS, name: "Hall of Frame", rain: 80, fx: { glow: 52, shadow: 140, pulse: 1.16, beat: 0.3, spin: 0.8, hot: 1, rings: 0.35, rays: 3, vignette: 1, shake: 4, hue: 1, rainbow: 3, spread: 4, final: 1 } },
   ];
   const FINAL = TIERS.length - 1;
+  // Look level for tier-indexed effects (orbit dots, gold, lattice, reach, sparks). Tiers up to
+  // 100M keep their index; the late tiers share the step from there to the badge, so the badge
+  // looks the same as before they were added.
+  const LATE = TIERS.findIndex((t) => t.at === 100000000);
+  const look = (n) => (n <= LATE ? n : LATE + (n - LATE) / (FINAL - LATE));
+  // The look level on a curve (0 to 14, slow at first), for the effects that scale with it.
+  const LOOK_TOP = LATE + 1;
+  const lookCurve = (n) => LOOK_TOP * (look(n) / LOOK_TOP) ** 1.6;
   const tierFor = (r) => TIERS.findLastIndex((t) => r >= t.at);
 
   // Trophies (cosmetic, not checked by the claim checker)
@@ -286,13 +322,17 @@
       <header class="clicker-bar">
         <p class="clicker-title">Brawlback Clicker <span class="clicker-player"></span></p>
         <nav class="clicker-nav" aria-label="Game">
-          <button type="button" data-tool="trophies">Trophies <span class="clicker-trophy-count"></span></button>
-          <button type="button" data-tool="stats">Stats</button>
-          <button type="button" data-tool="save">Save</button>
-          <button type="button" data-tool="help">Help</button>
+          <button type="button" data-tool="trophies"><svg class="clicker-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M5 3h6v3a3 3 0 0 1-6 0zM5 4H3v1a2 2 0 0 0 2 2M11 4h2v1a2 2 0 0 1-2 2M8 9v3M5.5 13h5"/></svg>Trophies <span class="clicker-trophy-count"></span></button>
+          <button type="button" data-tool="stats"><svg class="clicker-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 13V8M8 13V3M13 13V6"/></svg>Stats</button>
+          <button type="button" data-tool="save"><svg class="clicker-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 3h8l2 2v8H3zM5.5 3v3h4V3M5 13V9.5h6V13"/></svg>Save</button>
+          <button type="button" data-tool="help"><svg class="clicker-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 6a2 2 0 1 1 2.8 1.8C8.3 8 8 8.5 8 9v.5M8 12h.01"/><circle cx="8" cy="8" r="6"/></svg>Help</button>
           <button type="button" class="clicker-close" aria-label="Close the game">×</button>
         </nav>
       </header>
+      <section class="clicker-feed" aria-label="Event log">
+        <h2 class="clicker-feed-head">Log</h2>
+        <ol aria-live="polite"></ol>
+      </section>
       <div class="clicker-main">
         <div class="clicker-techanchor">
           <div class="clicker-techrow">
@@ -312,14 +352,20 @@
             <button type="button" class="clicker-stage clicker-rank" data-tool="ranking" hidden><span class="clicker-stage-label"></span> <strong></strong><span class="clicker-rank-bar"></span></button>
           </div>
         </div>
-        <button class="clicker-shine" type="button" aria-label="Click the shine"><span class="clicker-rays" aria-hidden="true"><canvas></canvas></span><span class="clicker-glow" aria-hidden="true"></span><span class="clicker-orbit" aria-hidden="true"></span>${hexSvg()}</button>
+        <button class="clicker-shine" type="button" aria-label="Click the shine"><span class="clicker-rays" aria-hidden="true"><canvas></canvas></span><span class="clicker-glow" aria-hidden="true"></span><span class="clicker-orbit" aria-hidden="true"></span><svg class="clicker-boosts" viewBox="0 0 100 100" aria-hidden="true"></svg>${hexSvg()}</button>
         <div class="clicker-after">
           <p class="clicker-tier" aria-live="polite"></p>
           <div class="clicker-progress">
             <div class="clicker-meter"><span></span></div>
             <p class="clicker-next"></p>
           </div>
-          <div class="clicker-claimanchor"><button type="button" class="clicker-claim-button" data-tool="badge" hidden>Claim your badge</button></div>
+          <div class="clicker-claimanchor"><div class="clicker-under">
+            <div class="clicker-share" hidden>
+              <div class="clicker-share-bar" role="img"></div>
+              <ul class="clicker-share-key"></ul>
+            </div>
+            <button type="button" class="clicker-claim-button" data-tool="badge" hidden>Claim your badge</button>
+          </div></div>
         </div>
       </div>
       <section class="clicker-store" aria-label="Shop">
@@ -347,6 +393,7 @@
       </form>
       <div class="clicker-panel" hidden>
         <div class="clicker-panel-box" role="dialog" aria-modal="true" aria-labelledby="clicker-panel-title">
+          <button type="button" class="clicker-panel-x" aria-label="Close">×</button>
           <h2 id="clicker-panel-title"></h2>
           <div class="clicker-panel-body"></div>
           <p class="clicker-panel-actions"><button type="button" class="clicker-panel-close">Close</button></p>
@@ -418,6 +465,7 @@
           toast(`${u.name} ×${before + 1}`, `Output doubled. Each one now makes ${rate(unitRate(index, before + 1) / (before + 1))}/sec.`, "milestone");
         }
       }
+      logEvent(`Bought ${u.name}`, `Now ×${fmt(owned(u))}`, "buy", { key: index, count: n });
       const { button } = items[index];
       const box = button.getBoundingClientRect();
       replay(button, milestone ? "is-milestone" : "is-bought");
@@ -546,7 +594,7 @@
 
     // Tech board: building ×2s on top, everything else below.
     // Tile states: owned, ready, short (can't afford) or locked.
-    const TECH_CODES = ["DE", "DI", "SN", "IC", "LU", "WO", "MA", "GA", "LC", "MW", "MK", "BV", "PN", "LS", "BR", "WC", "HR", "SC", "VO", "IB", "LB", "PS", "MC", "T8", "FD", "IN", "GF", "RD", "SS", "RU", "SP", "TP", "OW", "SW", "MC", "CG"];
+    const TECH_CODES = ["DE", "DI", "SN", "IC", "LU", "WO", "MA", "GA", "LC", "MW", "MK", "BV", "PN", "LS", "RD", "WC", "HR", "SC", "VO", "IB", "LB", "PS", "MC", "T8", "FD", "IN", "GF", "BR", "SS", "RU", "SP", "TP", "OW", "SW", "MC", "CG"];
     const tip = $(".clicker-tip");
     const techCards = new Map();
     let tipFor = null;
@@ -587,6 +635,7 @@
     }
     // Shared tooltip, positioned outside the board's clipping.
     function showTip(t) {
+      segFor = null;
       if (tipFor !== null) techCards.get(tipFor).button.classList.remove("is-tipped");
       tipFor = t.id;
       tipByTouch = touchedLately();
@@ -613,6 +662,7 @@
     // A tap anywhere else closes a tip opened by touch.
     overlay.addEventListener("pointerdown", (event) => {
       if (tipFor !== null && !event.target.closest(".clicker-techtile")) hideTip();
+      if (segFor !== null && !event.target.closest(".clicker-share-bar span")) hideSegTip();
     });
 
     function renderTech() {
@@ -658,8 +708,88 @@
       return value;
     }
 
+    // Production share: one segment per building, in shop order so they don't jump around, and
+    // a key for the biggest few. Colors step round the hue wheel by the golden angle, so
+    // neighbors always differ.
+    const share = {
+      box: $(".clicker-share"),
+      bar: $(".clicker-share-bar"),
+      key: $(".clicker-share-key"),
+      segs: UPGRADES.map((u, i) => {
+        const seg = document.createElement("span");
+        seg.style.setProperty("--seg", `oklch(71% 0.095 ${(166 + i * 137.508) % 360})`);
+        seg.hidden = true;
+        return seg;
+      }),
+      shown: "",
+    };
+    share.bar.append(...share.segs);
+    const pct = (p) => (p >= 0.1 ? `${Math.round(p * 100)}%` : p >= 0.01 ? `${(p * 100).toFixed(1)}%` : "<1%");
+    // Segment tooltips share the tech board's tip element, placed above the segment.
+    let segFor = null;
+    function showSegTip(i) {
+      if (tipFor !== null) hideTip();
+      segFor = i;
+      const u = UPGRADES[i];
+      const n = owned(u);
+      const made = n ? unitRate(i, n) : 0;
+      const total = UPGRADES.reduce((sum, v, j) => sum + (owned(v) ? unitRate(j, owned(v)) : 0), 0);
+      tip.replaceChildren();
+      const add = (tag, text, cls) => tip.appendChild(Object.assign(document.createElement(tag), { textContent: text, className: cls || "" }));
+      add("strong", u.name);
+      add("span", `${total ? pct(made / total) : "0%"} of production`, "clicker-tip-status is-owned");
+      add("span", `×${fmt(n)} making ${rate(made)}/sec`);
+      const at = share.segs[i].getBoundingClientRect();
+      const half = tip.offsetWidth / 2;
+      const center = at.left + at.width / 2 - box.left;
+      tip.style.left = `${Math.max(half + 8, Math.min(center, box.width - half - 8))}px`;
+      tip.style.top = `${at.top - 8 - tip.offsetHeight - box.top}px`;
+      tip.classList.add("is-shown");
+    }
+    function hideSegTip() {
+      segFor = null;
+      if (tipFor === null) tip.classList.remove("is-shown");
+    }
+    share.segs.forEach((seg, i) => {
+      seg.addEventListener("pointerenter", (event) => event.pointerType !== "touch" && showSegTip(i));
+      seg.addEventListener("pointerleave", (event) => event.pointerType !== "touch" && hideSegTip());
+      seg.addEventListener("pointerdown", (event) => event.pointerType === "touch" && showSegTip(i));
+    });
+    function renderShare() {
+      const parts = UPGRADES.map((u, i) => (owned(u) ? unitRate(i, owned(u)) : 0));
+      const total = parts.reduce((a, b) => a + b, 0);
+      setFlag(share.box, "hidden", total <= 0);
+      if (total <= 0) return;
+      const shares = parts.map((p) => p / total);
+      // Skip the DOM when nothing moved by a tenth of a percent.
+      const sig = shares.map((p) => Math.round(p * 1000)).join();
+      if (sig === share.shown) return;
+      share.shown = sig;
+      shares.forEach((p, i) => {
+        const seg = share.segs[i];
+        seg.hidden = p <= 0;
+        seg.style.flexGrow = p;
+      });
+      if (segFor !== null) share.segs[segFor].hidden ? hideSegTip() : showSegTip(segFor);
+      const ranked = shares.map((p, i) => [p, i]).filter(([p]) => p > 0).sort((a, b) => b[0] - a[0]);
+      const top = ranked.slice(0, 3);
+      const rest = ranked.slice(3);
+      const row = (color, name, p) => {
+        const li = document.createElement("li");
+        li.style.setProperty("--seg", color);
+        li.append(Object.assign(document.createElement("span"), { textContent: name }), Object.assign(document.createElement("b"), { textContent: pct(p) }));
+        return li;
+      };
+      share.key.replaceChildren(
+        ...top.map(([p, i]) => row(share.segs[i].style.getPropertyValue("--seg"), UPGRADES[i].name, p)),
+        ...(rest.length ? [row("var(--color-rule-2)", `${rest.length} more`, rest.reduce((a, [p]) => a + p, 0))] : [])
+      );
+      share.bar.setAttribute("aria-label", `Production by building: ${ranked.map(([p, i]) => `${UPGRADES[i].name} ${pct(p)}`).join(", ")}`);
+    }
+
     function renderShop() {
       renderTech();
+      renderShare();
       const open = cps() >= STAGE_UNLOCK || state.stage !== 0;
       setFlag(hud.stage, "hidden", !open);
       setText(hud.stageName, stage().name);
@@ -686,7 +816,8 @@
         setFlag(button, "disabled", !ready);
         setText(item.owned, have ? `×${have}` : "");
         setText(item.cost, `${n > 1 ? `${n} for ` : ""}${short(total)} frames`);
-        setText(item.make, have ? `making ${rate(unitRate(index, have))}/sec` : `+${rate(unitRate(index, 1))}/sec each`);
+        // Per copy, at its current doubling. The production bar shows the totals.
+        setText(item.make, `${rate(have ? unitRate(index, have) / have : unitRate(index, 1))}/sec each`);
         const target = MILESTONES.find((m) => have < m);
         const prev = MILESTONES.findLast((m) => have >= m) || 0;
         setFill(item.meter, target ? (have - prev) / (target - prev) : 1);
@@ -697,11 +828,24 @@
     const buffList = $(".clicker-buffs");
     let buffRows = [];
     let buffKey = "";
+    // Boost countdowns: one faint gold hexagon outline per running boost, which shrinks in toward
+    // the shine as the boost runs out. Full size at the start; the shine's own outline at the end.
+    const boostSvg = $(".clicker-boosts");
+    const HEX_POINTS = [-90, -30, 30, 90, 150, 210].map((a) => `${(50 + 48 * Math.cos((a * Math.PI) / 180)).toFixed(2)},${(50 + 48 * Math.sin((a * Math.PI) / 180)).toFixed(2)}`).join(" ");
+    const HEX_END = 0.6; // scale where it meets the shine (see .clicker-boosts in clicker.css)
+    let ringRows = [];
     function renderBuffs() {
       const now = Date.now();
       const running = BUFFS.filter(active);
       const key = running.map((b) => b.id).join();
       if (buffKey !== key) {
+        ringRows = running.map((b) => {
+          const c = document.createElementNS("http://www.w3.org/2000/svg", "polygon");
+          c.setAttribute("points", HEX_POINTS);
+          c.dataset.buff = b.id;
+          return { b, c };
+        });
+        boostSvg.replaceChildren(...ringRows.map((row) => row.c));
         buffKey = key;
         buffRows = running.map((b) => {
           const li = document.createElement("li");
@@ -716,6 +860,11 @@
         setText(time, `${Math.ceil(left)}s`);
         setFill(bar, left / (b.secs * buffTime(has(), stage())));
       }
+      for (const { b, c } of ringRows) {
+        const share = Math.max(0, Math.min(1, (state.buffs[b.id] - now) / 1000 / (b.secs * buffTime(has(), stage()))));
+        const scale = (HEX_END + (1 - HEX_END) * share).toFixed(4);
+        if (c._scale !== scale) c.style.scale = c._scale = scale;
+      }
     }
 
     function checkTrophies() {
@@ -729,7 +878,51 @@
 
     // Toasts
     const toasts = $(".clicker-toasts");
+    // Event log beside the shine. Where there's room for it, it takes the toasts; elsewhere
+    // (narrow windows, phones) they float in the corner as before.
+    const feed = $(".clicker-feed");
+    const feedList = $(".clicker-feed ol");
+    // Kept in the save (state.feed), so it survives reloads; the oldest entries drop off past
+    // FEED_MAX. Repeat buys of one building within 8 seconds merge into one entry.
+    const FEED_MAX = 100;
+    if (!Array.isArray(state.feed)) state.feed = [];
+    // Time stamp: the time today, otherwise the date.
+    const stampOf = (at) => {
+      const d = new Date(at);
+      return d.toDateString() === new Date().toDateString()
+        ? d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hourCycle: "h23" })
+        : d.toLocaleDateString([], { month: "short", day: "numeric" });
+    };
+    function feedItem(e, fresh) {
+      const li = document.createElement("li");
+      li.className = `${e.k || ""}${fresh ? " is-new" : ""}`;
+      const time = Object.assign(document.createElement("time"), { textContent: stampOf(e.at), dateTime: new Date(e.at).toISOString() });
+      li.append(Object.assign(document.createElement("strong"), { textContent: e.n > 1 ? `${e.t} ×${e.n}` : e.t }), time, Object.assign(document.createElement("span"), { textContent: e.x || "" }));
+      return li;
+    }
+    feedList.replaceChildren(...state.feed.map((e) => feedItem(e, false)));
+    function logEvent(title, text, kind = "", merge = null) {
+      const top = state.feed[0];
+      if (merge && top && top.key === merge.key && Date.now() - top.at < 8000) {
+        top.n += merge.count;
+        top.at = Date.now();
+        if (text) top.x = text;
+        feedList.firstElementChild?.replaceWith(feedItem(top, false));
+        return;
+      }
+      const e = { t: title, x: text || "", k: kind, at: Date.now(), ...(merge && { key: merge.key, n: merge.count }) };
+      state.feed.unshift(e);
+      if (state.feed.length > FEED_MAX) state.feed.length = FEED_MAX;
+      feedList.prepend(feedItem(e, true));
+      while (feedList.childElementCount > FEED_MAX) feedList.lastElementChild.remove();
+    }
+    // The log is its own column on wide windows (clicker.css); elsewhere it's not displayed.
+    const feedShown = () => getComputedStyle(feed).display !== "none";
+
     function toast(title, text, kind = "") {
+      // Always logged, so the log has the history whenever it's showing
+      logEvent(title, text, kind);
+      if (feedShown()) return;
       const el = document.createElement("div");
       el.className = `clicker-toast ${kind}`;
       el.innerHTML = `<strong></strong><span></span>`;
@@ -747,6 +940,7 @@
     function floatText(text, x, y, kind = "") {
       if (reduceMotion) return;
       const gold = kind === "is-gold" || kind === "is-hot";
+      const sky = kind === "is-sky";
       fxLayer.add({
         kind: "text",
         text,
@@ -754,8 +948,8 @@
         y: y - box.top,
         age: 0,
         life: 0.9,
-        big: gold,
-        color: gold ? colors.gold : kind === "is-buff" ? colors.fx : colors.ink,
+        big: gold || sky,
+        color: gold ? colors.gold : sky ? colors.sky : kind === "is-buff" ? colors.fx : colors.ink,
       });
     }
 
@@ -822,7 +1016,7 @@
       const x = keyboard ? box.left + shineAt.x : event.clientX;
       const y = keyboard ? box.top + shineAt.y - 30 : event.clientY;
       floatText(`+${short(value)}`, x, y, clickMult() > 1 ? "is-hot" : "");
-      sparks(x, y, 3 + Math.floor(tier / 2), clickMult() > 1 ? "is-gold" : "");
+      sparks(x, y, 3 + Math.floor(lookCurve(tier) / 2), clickMult() > 1 ? "is-gold" : "");
       render();
     });
 
@@ -857,9 +1051,9 @@
         const at = el.getBoundingClientRect();
         const cx = at.left + at.width / 2;
         const cy = at.top + at.height / 2;
-        floatText(b.dump ? `+${short(amount)}` : b.name, cx, cy, "is-gold");
-        sparks(cx, cy, 16, "is-gold");
-        flash("is-gold");
+        floatText(b.dump ? `+${short(amount)}` : b.name, cx, cy, "is-sky");
+        sparks(cx, cy, 16, "is-sky");
+        flash("is-sky");
         if (b.dump) replay($(".clicker-count"), "is-bump");
         el.classList.add("is-caught");
         el.addEventListener("animationend", () => el.remove());
@@ -1061,7 +1255,7 @@
         replay($(".clicker-count"), "is-bump");
         const after = medalRank(state.clears);
         if (after > before) {
-          banner("New medal", MEDALS[after].name);
+          banner("New medal", MEDALS[after].name, true);
           toast(`Medal: ${MEDALS[after].name}`, `Production ×${MULT.format(MEDALS[after].mult)}. ${boardText(MEDALS[after])}${MEDALS[after + 1] ? "" : " There's nothing above this."}`, "milestone");
           replay(hud.rank, "is-pop");
         }
@@ -1100,7 +1294,9 @@
       } else {
         setText(hud.rankLabel, "Medal");
         setText(hud.rankName, MEDALS[n].name);
-        setFill(hud.rankBar, 0);
+        // Clears toward the next medal (full at the top one)
+        const nextMedal = MEDALS[n + 1];
+        setFill(hud.rankBar, nextMedal ? (state.clears - MEDALS[n].clears) / (nextMedal.clears - MEDALS[n].clears) : 1);
         setLabel(`Break the Targets medal: ${MEDALS[n].name}. Open the medals.`);
       }
     }
@@ -1117,6 +1313,7 @@
       if (focus) panel.querySelector(".clicker-panel-body button:not(:disabled), textarea, .clicker-panel-close")?.focus({ preventScroll: true });
     };
     $(".clicker-panel-close").addEventListener("click", () => (panel.hidden = true));
+    $(".clicker-panel-x").addEventListener("click", () => (panel.hidden = true));
     panel.addEventListener("click", (event) => {
       const act = boardPanel && event.target.closest("[data-act]")?.dataset.act;
       if (act === "play") playBoard();
@@ -1264,7 +1461,8 @@
       },
       async export() {
         save();
-        const code = await pack({ ...state, savedAt: undefined }, "BBSAVE");
+        // The event log stays out of exported codes (it's only history, and would bloat them)
+        const code = await pack({ ...state, savedAt: undefined, feed: undefined }, "BBSAVE");
         showPanel(
           "Export save",
           `<p>This code is your whole save. Keep it somewhere safe. Paste it into <strong>Import save</strong> to restore it here or move it to another browser.</p>
@@ -1304,7 +1502,9 @@
         panel.querySelector('[data-act="load"]').addEventListener("click", async () => {
           try {
             const loaded = checkSave(await unpack(box.value, "BBSAVE"));
-            state = { ...fresh(), ...loaded, savedAt: Date.now() };
+            const feedBefore = state.feed; // codes don't carry the log; keep this browser's
+            state = { ...fresh(), ...migrateNames(loaded), savedAt: Date.now(), feed: feedBefore };
+            logEvent("Save imported", "", "tier");
             ratesChanged();
             clearStaleBadge();
             save();
@@ -1338,7 +1538,7 @@
     const DPR = Math.min(devicePixelRatio || 1, 1.5);
     let box = overlay.getBoundingClientRect();
     const shineAt = { x: 0, y: 0, r: 110 };
-    const colors = { fx: "#4fe3b8", gold: "#f2c94c", ink: "#e8f0ee" };
+    const colors = { fx: "#4fe3b8", gold: "#f2c94c", sky: "#a9d3ef", ink: "#e8f0ee" };
     const probe = document.createElement("span");
     probe.className = "clicker-probe";
     overlay.append(probe);
@@ -1347,6 +1547,7 @@
       const style = getComputedStyle(probe);
       colors.fx = style.color;
       colors.gold = style.backgroundColor;
+      colors.sky = style.outlineColor;
       colors.ink = style.borderTopColor;
       colors.font = style.fontFamily;
       drawFrameSprites();
@@ -1484,7 +1685,7 @@
       ctx.clearRect(0, 0, latticeCanvas.width, latticeCanvas.height);
       const boosted = overlay.classList.contains("is-boosted");
       strokeLattice(ctx, boosted ? colors.gold : colors.fx);
-      const reach = ((24 + Math.max(tier, 0) * 6) / 100) * Math.max(innerWidth, innerHeight);
+      const reach = ((24 + lookCurve(Math.max(tier, 0)) * 6) / 100) * Math.max(innerWidth, innerHeight);
       const fade = ctx.createRadialGradient(shineAt.x, shineAt.y, 0, shineAt.x, shineAt.y, reach);
       fade.addColorStop(0, "#000");
       fade.addColorStop(0.45, "rgb(0 0 0 / 0.35)");
@@ -1611,8 +1812,10 @@
     function tierUp(n) {
       replay($(".clicker-tier"), "is-new");
       replay($(".clicker-count"), "is-bump");
-      banner(n === FINAL ? "Badge unlocked" : "Tier up", TIERS[n].name);
+      banner(n === FINAL ? "Badge unlocked" : "Tier up", TIERS[n].name, true);
+      logEvent(n === FINAL ? "Badge unlocked" : `Tier up: ${TIERS[n].name}`, `${short(TIERS[n].at)} FPS`, "tier");
       if (reduceMotion) return;
+      replay(shineButton, "is-tear");
       flash();
       rainLayer.add({ kind: "wave", image: waveLattice(), age: 0, life: 1.6 });
       for (let i = 0; i < 3; i++) setTimeout(() => overlay && ring(2.6 + n * 0.18 + i * 0.6), i * 140);
@@ -1621,10 +1824,11 @@
     }
 
     const fxBox = $(".clicker-fx");
-    function banner(kicker, name) {
+    // tear: the site's glitch on the name, for big moments (tier ups, medals, the badge)
+    function banner(kicker, name, tear = false) {
       fxBox.querySelector(".clicker-banner")?.remove();
       const el = document.createElement("div");
-      el.className = "clicker-banner";
+      el.className = `clicker-banner${tear ? " is-tear" : ""}`;
       el.innerHTML = `<small></small><strong></strong>`;
       el.querySelector("small").textContent = kicker;
       el.querySelector("strong").textContent = name;
@@ -1643,7 +1847,7 @@
     function sparks(x, y, count, kind = "", reach = 1) {
       if (reduceMotion) return;
       count = Math.min(count, 120 - fxLayer.items.length);
-      const color = kind === "is-gold" ? colors.gold : kind === "is-red" ? "#e2463f" : colors.fx;
+      const color = kind === "is-gold" ? colors.gold : kind === "is-sky" ? colors.sky : kind === "is-red" ? "#e2463f" : colors.fx;
       for (let i = 0; i < count; i++) {
         const angle = Math.random() * Math.PI * 2;
         const dist = (40 + Math.random() * 70) * reach;
@@ -1692,16 +1896,23 @@
     new ResizeObserver(() => requestAnimationFrame(placeShine)).observe($(".clicker-main"));
 
     // Apply a tier's fx as CSS variables and classes.
-    const ORBIT = [0, 0, 0, 2, 3, 3, 4, 5, 6, 6, 8, 8, 9, 9, 10];
-    const GOLD = [0, 0, 0, 0, 0, 0, 0, 0, 0, 15, 35, 60, 75, 88, 100];
+    const ORBIT = [0, 0, 0, 0, 2, 2, 3, 3, 4, 5, 6, 7, 8, 9, 10];
+    // Gold blended into the effect color by tier, %: builds to 100M, then fades out as the
+    // rainbow takes over. By tier, not look level, since it turns around at the late tiers.
+    const GOLD = [0, 0, 0, 0, 0, 0, 0, 0, 0, 15, 35, 60, 82, 100, 40, 18, 7, 0];
     function applyFx(n) {
       const fx = TIERS[n].fx;
       const st = overlay.style;
-      st.setProperty("--fx-lattice", (0.1 + n * 0.035).toFixed(3));
-      st.setProperty("--fx-reach", `${24 + n * 6}vmax`);
-      st.setProperty("--fx-gold", `${GOLD[n] ?? 100}%`);
+      const lv = look(n);
+      const at = (list) => list[Math.floor(lv)] + (list[Math.ceil(lv)] - list[Math.floor(lv)]) * (lv % 1);
+      const lc = lookCurve(n);
+      st.setProperty("--fx-lattice", (0.1 + lc * 0.035).toFixed(3));
+      st.setProperty("--fx-reach", `${24 + lc * 6}vmax`);
+      st.setProperty("--fx-gold", `${GOLD[n] ?? 0}%`);
+      const g = (GOLD[n] ?? 0) / 100;
+      st.setProperty("--fx-cream", `${Math.round(4 * g * (1 - g) * 45)}%`);
       const orbit = $(".clicker-orbit");
-      const dots = ORBIT[n] ?? 10;
+      const dots = Math.round(at(ORBIT));
       if (orbit.childElementCount !== dots) {
         orbit.replaceChildren(
           ...Array.from({ length: dots }, (_, i) => {
@@ -1714,15 +1925,18 @@
       }
       st.setProperty("--clicker-glow", `${fx.glow}%`);
       st.setProperty("--fx-shadow", `${fx.shadow}px`);
-      st.setProperty("--fx-shadow-mix", `${Math.min(25 + fx.glow * 1.4, 95)}%`);
+      // Capped so the glow behind the shine doesn't wash out the text over it
+      st.setProperty("--fx-shadow-mix", `${Math.min(22 + fx.glow * 1.05, 70)}%`);
       st.setProperty("--fx-pulse", fx.pulse || 1);
       st.setProperty("--fx-beat", `${fx.beat || 1}s`);
       st.setProperty("--fx-spin", `${fx.spin || 1}s`);
       st.setProperty("--fx-rays", `${fx.rays || 1}s`);
       st.setProperty("--fx-shake", `${fx.shake || 0}px`);
-      for (const key of ["pulse", "spin", "rays", "vignette", "shake", "hue", "hot", "final"]) {
+      st.setProperty("--fx-rainbow", `${fx.rainbow || 1}s`);
+      for (const key of ["pulse", "spin", "rays", "vignette", "shake", "hue", "rainbow", "hot", "final"]) {
         overlay.classList.toggle(`fx-${key}`, Boolean(fx[key]));
       }
+      for (let k = 1; k <= 4; k++) overlay.classList.toggle(`rb-${k}`, (fx.spread || 0) >= k);
       refreshColors();
       setTimeout(() => overlay && refreshColors(), 1700); // after the gold fade
     }
@@ -1775,7 +1989,7 @@
     render(true);
 
     // Glide the hexagon from the page into the game button.
-    const svg = $(".clicker-shine svg");
+    const svg = $(".clicker-shine > svg:not(.clicker-boosts)");
     placeShine();
     glide(svg, hexPath.getBoundingClientRect(), svg.getBoundingClientRect());
     if (!state.name) form.querySelector("input").focus({ preventScroll: true });
@@ -1831,6 +2045,7 @@
       name: typeof d.name === "string" ? d.name.slice(0, 32) : "",
       cheese: d.cheese,
       owned: d.owned,
+      names: num(d.names) ? d.names : 0, // before the name swap without it (see migrateNames)
       startedAt: num(d.startedAt) ? d.startedAt : null,
       clicks: num(d.clicks) ? d.clicks : 0,
       log: Array.isArray(d.log) && d.log.every(num) ? d.log : [],
@@ -1874,12 +2089,18 @@
 
   const HELP = `
     <p><strong>Brawlback Clicker</strong> is a little game hidden within the shine in our logo on the homepage. You found it. Click the shine 5 times to enter it.</p>
-    <p>Make as many frames per second as you can. The more you make, the more intense the shine gets.</p>
-    <p>The game only earns while it's open. Close it, or the tab, and everything pauses until you're back.</p>
+    <h3>How to play</h3>
+    <ul>
+      <li>Click the big shine to make frames.</li>
+      <li>Spend frames in the <strong>Shop</strong> on upgrades that make frames for you every second. Use ×1, ×10 or Max to choose how many to buy.</li>
+      <li>Make as many frames per second (FPS) as you can. The more you make, the more intense the shine gets, and each new tier shows how far you've come.</li>
+      <li>Reach ${fmt(BADGE_CPS)} FPS to earn a special badge in the Brawlback launcher.</li>
+      <li>The game only earns while it's open. Close it, or the tab, and everything pauses until you're back.</li>
+    </ul>
     <h3>Mechanics</h3>
     <ul>
-      <li>Click the shine to make frames. Each click is worth 1 frame plus 10% of your frames per second. Clicks past 10 a second don't count.</li>
-      <li>Spend frames on upgrades that click for you. Each copy costs 15% more than the last. Owning ${MILESTONES.join(", ").replace(/, (?=\d+$)/, " and ")} of an upgrade doubles its output each time.</li>
+      <li>Each click is worth 1 frame plus 10% of your frames per second. Clicks past 10 a second don't count.</li>
+      <li>Each copy of an upgrade costs 15% more than the last. Owning ${MILESTONES.join(", ").replace(/, (?=\d+$)/, " and ")} of an upgrade doubles its output each time.</li>
       <li>Every few minutes a <strong>small shine</strong> shows up somewhere for ${SHINE.LIFE} seconds. Catch it for a random bonus: ${BUFFS.filter((b) => b.weight).map((b) => b.name).join(", ")}.</li>
       <li><strong>Tech</strong> are upgrades you unlock as you go: one-time upgrades give you permanent buffs.</li>
       <li>Once you reach tier 2, you unlock <strong>stage counterpicks</strong>. Each one bends the rules, with pros and cons for each. You can switch every ${STAGE_COOLDOWN / 60} minutes. Dave's stupid rule applies.</li>

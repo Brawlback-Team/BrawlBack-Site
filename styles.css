@@ -1909,24 +1909,15 @@ a:focus-visible {
   color: var(--color-muted);
 }
 
+/* A plain fade and slide in (no flicker) */
 .faq-item[open] > .answer {
-  animation: answer-in 280ms linear;
+  animation: answer-in 220ms var(--ease-out);
 }
 
 @keyframes answer-in {
-  0% {
+  from {
     opacity: 0;
     translate: 0 -4px;
-  }
-  25% {
-    opacity: 0.8;
-  }
-  30%, 42% {
-    opacity: 0.25;
-  }
-  46% {
-    opacity: 1;
-    translate: 0 0;
   }
 }
 
@@ -2596,6 +2587,19 @@ a:focus-visible {
 .doc.credits td code {
   white-space: normal;
   overflow-wrap: anywhere;
+}
+
+/* Credits tables sit side by side on wide screens */
+@media (min-width: 60rem) {
+  .doc.credits {
+    max-width: none;
+    grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+    align-items: start;
+  }
+
+  .doc.credits > .doc-intro {
+    grid-column: 1 / -1;
+  }
 }
 
 /* Footer */
