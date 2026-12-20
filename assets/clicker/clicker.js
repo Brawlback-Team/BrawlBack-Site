@@ -2094,7 +2094,6 @@
       <li>Click the big shine to make frames.</li>
       <li>Spend frames in the <strong>Shop</strong> on upgrades that make frames for you every second. Use ×1, ×10 or Max to choose how many to buy.</li>
       <li>Make as many frames per second (FPS) as you can. The more you make, the more intense the shine gets, and each new tier shows how far you've come.</li>
-      <li>Reach ${fmt(BADGE_CPS)} FPS to earn a special badge in the Brawlback launcher.</li>
       <li>The game only earns while it's open. Close it, or the tab, and everything pauses until you're back.</li>
     </ul>
     <h3>Mechanics</h3>
@@ -2106,7 +2105,7 @@
       <li>Once you reach tier 2, you unlock <strong>stage counterpicks</strong>. Each one bends the rules, with pros and cons for each. You can switch every ${STAGE_COOLDOWN / 60} minutes. Dave's stupid rule applies.</li>
       <li>At ${short(BOARD.UNLOCK)} FPS, <strong>Break the Targets</strong> boards start coming up. Break every target before time runs out to win frames and earn <strong>medals</strong>, which multiply your production. Better medals mean less time on the clock, more targets, and eventually decoys you mustn't break.</li>
       <li>At ${short(SMASH_BALL.UNLOCK)} FPS, some small shines turn into a <strong>Smash Ball</strong>. It won't sit still and takes ${SMASH_BALL.HITS} hits to break, but breaking it gives ${SMASH.text.replace("You broke the Smash Ball. ", "")}</li>
-      <li>Come back after a day away and you get <strong>Welcome back</strong>: 5× production for 10 minutes.</li>
+      <li>Come back after a day away and you get <strong>Welcome back</strong>: ${WELCOME.text}</li>
     </ul>
     <h3>Save</h3>
     <ul>

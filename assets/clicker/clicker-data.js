@@ -129,7 +129,7 @@ window.BRAWLBACK_CLICKER = (() => {
     { id: 1, name: "Frame Dump", text: "Free frames.", weight: 35, dump: true, bank: 0.2, secs: 900 },
     { id: 2, name: "Frame Perfect", text: "Clicks are worth 10× for 15 seconds.", weight: 15, click: 9, secs: 15 },
     { id: 3, name: "Tripped", text: "You tripped and landed on 90 seconds' worth of frames.", weight: 10, dump: true, bank: Infinity, secs: 90 },
-    { id: 4, name: "Welcome back", text: "5× production for 10 minutes.", weight: 0, prod: 4, secs: 600, every: 20 * 3600 },
+    { id: 4, name: "Welcome back", text: "4× production for 5 minutes.", weight: 0, prod: 3, secs: 300, every: 20 * 3600 },
     // From breaking a Smash Ball (see SMASH_BALL). Not in the small shines' random pool.
     { id: 5, name: "Smash Ball", text: "You broke the Smash Ball. 7× production for 30 seconds.", weight: 0, prod: 6, secs: 30, unlock: 50000000 },
   ];
